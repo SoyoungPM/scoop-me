@@ -42,7 +42,7 @@ textarea{min-height:90px;resize:vertical}
 .tabs{position:absolute;left:0;right:0;bottom:0;height:72px;border-top:1px solid #E8E2E0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff}
 .tabs button{border:0;background:none;font-size:12px;color:#685D59;cursor:pointer;font-family:inherit}
 .tabs button.on{color:#FF7F50;font-weight:700}
-.toast{position:absolute;left:20px;right:20px;top:16px;background:#271E1B;color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20}
+.toast{position:absolute;left:20px;right:20px;bottom:88px;background:#271E1B;color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
 .modal{position:absolute;inset:0;background:rgba(17,24,39,.5);display:flex;align-items:flex-end;z-index:10}
 .sheet{position:relative;background:#FFFBF7;width:100%;border-radius:20px 20px 0 0;padding:20px 20px 28px;display:flex;flex-direction:column;gap:12px;max-height:92%;overflow-y:auto}
@@ -238,8 +238,15 @@ function clusters(pts) {
     }
     cents = cents.map((c, j) => counts[j] ? sums[j].map(s => Math.round(s / counts[j])) : c);
   }
-  return cents.map((c, j) => ({hex: rgbHex(c), share: counts[j] / total}))
-    .filter(x => x.share > 0).sort((a, b) => b.share - a.share).slice(0, 3);
+  const merged = {};
+  cents.forEach((c, j) => {
+    if (!counts[j]) return;
+    const hex = rgbHex(c), b = bucketOf(hex), share = counts[j] / total;
+    if (!merged[b]) merged[b] = {hex, share: 0, top: 0};
+    merged[b].share += share;
+    if (share > merged[b].top) { merged[b].top = share; merged[b].hex = hex; }
+  });
+  return Object.values(merged).sort((a, b) => b.share - a.share).slice(0, 3).map(({hex, share}) => ({hex, share}));
 }
 /* 캔버스(또는 이미지) 한 장을 64px로 줄여 주요 색 3종을 뽑음. mask(x, y, W, H)가 false면 제외 */
 function analyzeSource(src, sw, sh, mask) {
@@ -253,6 +260,7 @@ function analyzeSource(src, sw, sh, mask) {
   const pts = [];
   for (let p = 0; p < W * H; p++) {
     const x = p % W, y = Math.floor(p / W);
+    if (d[p * 4 + 3] < 128) continue;
     if (mask && !mask(x, y, W, H)) continue;
     pts.push([d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
   }
@@ -388,6 +396,7 @@ async function registerScoop() {
   save();
   leaveScoop();
   ui.frame = null;
+  clearDraft();
   ui.scoop = null;
   ui.tab = 'collect';
   ui.coll = bucket;
@@ -594,7 +603,7 @@ function vHome() {
   const done = BUCKETS.filter(b => db.life.perColor[b] > 0).length;
   let h = `<div class="eyebrow">${L('홈', 'Home')}</div><h1 style="margin-bottom:0">${greet}</h1>
     <div class="muted">${L('오늘의 색상을 스쿱하러 가볼까요?', 'Shall we scoop a color today?')}</div>
-    <div class="hero"><div><div class="hero-l">${L('오늘 찍어볼 색 추천', 'Recommended color for today')}</div>
+    <div class="hero" style="background:${BUCKET_HEX[recBucket()]};color:${heroInk(recBucket())}"><div><div class="hero-l">${L('오늘 찍어볼 색 추천', 'Recommended color for today')}</div>
       <div class="hero-v">${bname(recBucket())}</div></div>
       <button class="hero-btn" onclick="go('scoop')" aria-label="${L('스쿱', 'Scoop')}">📷</button></div>`;
   if (n === 0) {
@@ -756,7 +765,7 @@ function vScoop() {
 function vLand(s) {
   const body = s.denied
     ? `<div style="padding:16px;text-align:center"><div style="font-size:15px;line-height:1.6">${L('사진을 찍으려면 카메라 권한이 필요해요', 'Camera access is needed to take photos')}</div>
-       <button class="btn ghost-d" onclick="openCamera(true)">${L('다시 시도', 'Try again')}</button></div>`
+       <div class="muted" style="font-size:11px;margin:8px 0;word-break:break-all">${esc(s.errName || '')}</div><button class="btn ghost-d" onclick="openCamera(true)">${L('다시 시도', 'Try again')}</button></div>`
     : `<video id="cam" autoplay playsinline muted></video>`;
   return `<div class="dark-page">
     <div class="dark-top"><span class="muted">${L('촬영', 'Capture')}</span><button class="xbtn-d" onclick="scoopCancel()" aria-label="${L('닫기', 'Close')}">✕</button></div>
@@ -768,6 +777,7 @@ function vLand(s) {
     </div></div>`;
 }
 async function openCamera(retry) {
+  clearDraft();
   leaveScoop();
   ui.scoop = {step: 'land', stream: null, denied: false};
   render();
@@ -776,17 +786,17 @@ async function openCamera(retry) {
     if (retry) openPermission('camera');
     return;
   }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
-    if (!ui.scoop || ui.scoop.step !== 'land') { stream.getTracks().forEach(t => t.stop()); return; }
-    ui.scoop.stream = stream;
-    render();
-  } catch (e) {
-    if (!ui.scoop || ui.scoop.step !== 'land') return;
-    ui.scoop.denied = true;
-    render();
-    if (retry) openPermission('camera');
+  let stream = null, err = null;
+  for (const video of [{facingMode: {ideal: 'environment'}}, true]) {
+    try { stream = await navigator.mediaDevices.getUserMedia({video, audio: false}); break; }
+    catch (e) { err = e; if (e.name === 'NotAllowedError' || e.name === 'SecurityError') break; }
   }
+  if (!ui.scoop || ui.scoop.step !== 'land') { if (stream) stream.getTracks().forEach(t => t.stop()); return; }
+  if (stream) { ui.scoop.stream = stream; render(); return; }
+  ui.scoop.denied = true;
+  ui.scoop.errName = err ? `${err.name}: ${err.message}` : 'unknown';
+  render();
+  if (retry) openPermission('camera');
 }
 /* 004-01/02: 권한이 없으면 커스텀 안내 팝업 (웹에서는 기기 설정 경로를 안내) */
 function openPermission(kind) {
@@ -822,6 +832,7 @@ function setFrame(src) {
     f.x = (FW - im.width * b) / 2;
     f.y = (FH - im.height * b) / 2;
     ui.frame = f;
+    saveDraft();
     ui.scoop = {step: 'frame'};
     render();
   };
@@ -863,7 +874,7 @@ function bindFrame() {
     im.style.left = f.x + 'px';
     im.style.top = f.y + 'px';
   });
-  const end = () => { drag = null; };
+  const end = () => { if (drag) saveDraft(); drag = null; };
   box.addEventListener('pointerup', end);
   box.addEventListener('pointercancel', end);
 }
@@ -876,6 +887,7 @@ function setZoom(v) {
   f.x = FW / 2 - cx * b1;
   f.y = FH / 2 - cy * b1;
   clampFrame(f);
+  saveDraft();
   render();
 }
 function frameCrop() {
@@ -931,9 +943,38 @@ function vResult(s) {
     </div>
   </div>`;
 }
+function heroInk(b) { return ['Yellow', 'SkyBlue', 'Pink', 'White', 'Silver', 'Gold'].includes(b) ? '#271E1B' : '#FFFBF7'; }
+function saveDraft() {
+  try { if (ui.frame) sessionStorage.setItem('scoopme_draft', JSON.stringify({src: ui.frame.src, x: ui.frame.x, y: ui.frame.y, z: ui.frame.z})); }
+  catch (e) {}
+}
+function clearDraft() { try { sessionStorage.removeItem('scoopme_draft'); } catch (e) {} }
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem('scoopme_draft') || 'null'); } catch (e) {}
+  if (!d) return false;
+  const im = new Image();
+  im.onload = () => {
+    ui.frame = {src: d.src, el: im, iw: im.width, ih: im.height, z: d.z, x: d.x, y: d.y};
+    clampFrame(ui.frame);
+    ui.scoop = {step: 'frame'};
+    render();
+  };
+  im.onerror = () => { clearDraft(); render(); };
+  im.src = d.src;
+  return true;
+}
 function scoopCancel() {
+  const s = ui.scoop;
+  if (s && (s.step === 'result' || s.step === 'edit')) {
+    askConfirm(L('분석 결과가 사라져요. 나갈까요?', 'Your analysis will be lost. Leave?'), L('나가기', 'Leave'), () => {
+      leaveScoop(); ui.frame = null; clearDraft(); go('home');
+    }, true);
+    return;
+  }
   leaveScoop();
   ui.frame = null;
+  clearDraft();
   go('home');
 }
 /* FUNC-002-04: 지우개·연필로 영역을 다듬고, 남은 픽셀로 대표 색을 다시 계산 */
@@ -1066,7 +1107,7 @@ function showNudge() {
 }
 function login(provider) {
   closeModal();
-  const nick = '광활한 우주';
+  const nick = db.lastNick || '광활한 우주';
   const guestN = db.colors.length;
   db.user = {nick, provider};
   db.lastNick = nick;
@@ -1283,7 +1324,7 @@ document.addEventListener('keydown', e => {
 
 parseRoute(location.hash);
 if (db.user && !db.consent && ui.full !== 'withdrawn') ui.full = 'consent';
-render();
+if (!(db.started && !ui.full && ui.tab === 'scoop' && restoreDraft())) render();
 </script>
 </body>
 </html>

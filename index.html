@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>scoop me 프로토타입 v2.1</title>
+<title>scoop me 프로토타입 v2.2</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#E5E7EB;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#111827}
@@ -76,25 +76,35 @@ const KEY = 'scoopme_proto_v2';
 const RESERVED = ['admin', 'scoop', 'scoopme', '관리자'];
 const PALETTE_DEMO = ['#E0A458', '#4E7D6A', '#2F6BFF', '#F3E9D2', '#9CA3AF'];
 const MY_SUBS = ['mycolors', 'edit', 'settings', 'support', 'terms'];
+const WITHDRAW_WORD = {ko: '탈퇴', en: 'DELETE'};
+
+/* 탈퇴 후 데이터 파기 기한: 모든 화면과 방침에서 이 값을 같은 문구로 씁니다 */
+const DELETE_WITHIN = {ko: '5일 이내', en: 'within 5 days'};
+
 const NOTICES = [
-  {t: 'scoop me 베타를 시작했어요', b: '일상의 색을 스쿱하고 기록하는 scoop me 베타 버전이 열렸어요. 사용하시면서 느낀 점은 1:1 문의로 보내 주세요.'},
-  {t: '게스트 데이터 안내', b: '로그인하지 않은 상태에서 수집한 색상은 이 기기에만 저장돼요. 앱을 삭제하면 함께 사라지니, 기록을 남기고 싶다면 로그인해서 백업해 주세요.'}
+  {t: 'scoop me 베타를 시작했어요', b: '일상의 색을 스쿱하고 기록하는 scoop me 베타 버전이 열렸어요. 사용하시면서 느낀 점은 1:1 문의로 보내 주세요.',
+   te: 'The scoop me beta has started', be: 'The beta of scoop me, an app for scooping and recording everyday colors, is open. Send us your thoughts through 1:1 support.'},
+  {t: '게스트 데이터 안내', b: '로그인하지 않은 상태에서 수집한 색상은 이 기기에만 저장돼요. 앱을 삭제하면 함께 사라지니, 기록을 남기고 싶다면 로그인해서 백업해 주세요.',
+   te: 'About guest data', be: 'Colors collected while signed out are saved only on this device. Deleting the app removes them, so sign in to back up if you want to keep them.'}
 ];
 const FAQS = [
-  {q: '게스트 데이터는 어디에 저장되나요?', a: '이 기기에만 저장돼요. 로그인하면 이 기기에서 만든 기록이 계정에 합쳐져요. 로그아웃하면 계정 기록은 이 기기에서 보이지 않고, 다시 로그인하면 불러와요.'},
-  {q: '카메라 권한을 허용하지 않았어요. 어떻게 하나요?', a: 'iPhone은 설정 › scoop me › 카메라, Android는 설정 › 앱 › scoop me › 권한에서 카메라를 허용해 주세요. 권한이 없어도 앨범에서 사진을 골라 스쿱할 수 있어요.'},
-  {q: '회원 탈퇴를 하면 데이터는 어떻게 되나요?', a: '수집한 색상, 이미지, 팔레트가 모두 즉시 삭제되며 복구할 수 없어요. 탈퇴하기는 MY > 서비스 설정 > 계정 관리에서 진행할 수 있어요.'}
+  {q: '게스트 데이터는 어디에 저장되나요?', a: '이 기기에만 저장돼요. 로그인하면 이 기기에서 만든 기록이 계정에 합쳐져요. 로그아웃하면 계정 기록은 이 기기에서 보이지 않고, 다시 로그인하면 불러와요.',
+   qe: 'Where is guest data stored?', ae: 'Only on this device. Signing in merges the records made on this device into your account. After logging out, account records are hidden on this device, and signing in again loads them.'},
+  {q: '카메라 권한을 허용하지 않았어요. 어떻게 하나요?', a: 'iPhone은 설정 › scoop me › 카메라, Android는 설정 › 앱 › scoop me › 권한에서 카메라를 허용해 주세요. 권한이 없어도 앨범에서 사진을 골라 스쿱할 수 있어요.',
+   qe: 'I did not allow camera access. What should I do?', ae: 'On iPhone, go to Settings › scoop me › Camera. On Android, go to Settings › Apps › scoop me › Permissions and allow Camera. Without permission you can still scoop a photo from your album.'},
+  {q: '회원 탈퇴를 하면 데이터는 어떻게 되나요?', a: `수집한 색상, 이미지, 팔레트가 모두 삭제되며 ${DELETE_WITHIN.ko} 완전히 파기돼요. 복구할 수 없어요. 탈퇴하기는 MY > 서비스 설정 > 계정 관리에서 진행할 수 있어요.`,
+   qe: 'What happens to my data if I delete my account?', ae: `All colors, images and palettes are removed and fully destroyed ${DELETE_WITHIN.en}. This cannot be undone. You can delete your account in MY > Settings > Account.`}
 ];
 const TERMS_SUMMARY = [
   ['제1조 (목적)', '이 약관은 scoop me(이하 “서비스”)가 제공하는 색상 수집·기록 서비스의 이용 조건과 절차, 회사와 이용자의 권리·의무를 정합니다.'],
   ['제2조 (계정)', '이용자는 게스트로 서비스를 이용할 수 있으며, Google 또는 Apple 계정으로 로그인해 기록을 백업할 수 있습니다.'],
   ['제3조 (이용자 콘텐츠)', '이용자가 촬영하거나 업로드한 이미지와 기록에 대한 권리는 이용자에게 있으며, 서비스 제공 목적 범위에서만 사용합니다.'],
   ['제4조 (서비스 변경 및 중단)', '회사는 서비스의 내용을 변경하거나 중단할 수 있으며, 중요한 변경은 앱 내에서 미리 안내합니다.'],
-  ['제5조 (탈퇴)', '이용자는 언제든지 탈퇴할 수 있으며, 탈퇴 시 수집한 데이터는 즉시 삭제되어 복구할 수 없습니다.']
+  ['제5조 (탈퇴)', `이용자는 언제든지 탈퇴할 수 있으며, 탈퇴 시 수집한 데이터는 ${DELETE_WITHIN.ko} 파기되어 복구할 수 없습니다.`]
 ];
 const POLICY = [
   ['1. 수집 항목과 목적', '<ul><li>필수: 닉네임, 소셜 로그인 식별값(Google 또는 Apple), 촬영·업로드 이미지, 추출 색상, 기록 생성일시</li><li>선택: 마케팅 정보 수신 동의</li><li>1:1 문의 시: 답변 받을 이메일, 문의 내용</li></ul>'],
-  ['2. 보유 및 이용 기간', '<p>회원 탈퇴 또는 이용자가 직접 삭제할 때까지 보관합니다. 탈퇴 시 데이터는 즉시 삭제합니다. 1:1 문의 기록은 처리 완료 후 3년간 보관한 뒤 파기합니다.</p>'],
+  ['2. 보유 및 이용 기간', `<p>회원 탈퇴 또는 이용자가 직접 삭제할 때까지 보관합니다. 탈퇴 시 데이터는 ${DELETE_WITHIN.ko} 파기합니다. 1:1 문의 기록은 처리 완료 후 3년간 보관한 뒤 파기합니다.</p>`],
   ['3. 처리 위탁 및 국외 이전', '<p>서버 호스팅 등 위탁 업체와 국외 이전 여부는 출시 전 확정한 뒤 이 항목에 공개합니다.</p>'],
   ['4. 이용자의 권리', '<p>이용자는 앱 안에서 닉네임과 프로필을 수정하고, 알림 동의를 철회하고, 탈퇴할 수 있습니다. 그 밖의 열람·정정·삭제 요청은 1:1 문의로 접수할 수 있습니다.</p>'],
   ['5. 안전성 확보 조치', '<p>접근 권한을 최소화하고, 주요 정보는 암호화해 저장·전송합니다. 접속 기록을 보관하고 점검합니다.</p>'],
@@ -106,7 +116,7 @@ const POLICY = [
 
 function defaultDb() {
   return {user: null, started: false, colors: [], accountColors: [], lastNick: null, nextNudge: 3, support: [], homeNudgeClosed: false,
-          settings: {daily: true, marketing: false}};
+          settings: {daily: true, marketing: false, lang: 'system'}};
 }
 function load() {
   try { return Object.assign(defaultDb(), JSON.parse(localStorage.getItem(KEY)) || {}); }
@@ -118,9 +128,20 @@ let ui = {
   faqOpen: -1, noticeOpen: -1, editColl: false, lastWithdrawn: 0
 };
 
+/* ---------- 언어: 시스템 기본이면 기기 언어가 한국어일 때만 한국어, 그 밖은 영어 ---------- */
+function lang() {
+  const s = (db.settings && db.settings.lang) || 'system';
+  if (s === 'system') return (navigator.language || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+  return s;
+}
+function L(ko, en) { return lang() === 'en' ? en : ko; }
+function dateLocale() { return lang() === 'en' ? 'en-US' : 'ko-KR'; }
+function colorsLabel(n) { return L(`${n}색`, `${n} ${n === 1 ? 'color' : 'colors'}`); }
+function palLabel(n) { return L(`팔레트 ${n}개`, `${n} ${n === 1 ? 'palette' : 'palettes'}`); }
+
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
-  catch (e) { toast('저장 공간이 부족해요. 일부 기록을 지워 주세요.'); }
+  catch (e) { toast(L('저장 공간이 부족해요. 일부 기록을 지워 주세요.', 'Not enough storage. Please delete some records.')); }
 }
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -142,7 +163,8 @@ function topHex() {
   for (const h in counts) if (counts[h] > max) { max = counts[h]; best = h; }
   return best;
 }
-function fmtDate(d) { return new Date(d).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'}); }
+function fmtDate(d) { return new Date(d).toLocaleDateString(dateLocale(), {month: 'numeric', day: 'numeric'}); }
+function fmtFull(d) { return new Date(d).toLocaleDateString(dateLocale()); }
 function shortMemo(m) { return m.length > 10 ? m.slice(0, 10) + '…' : m; }
 
 /* ---------- 라우팅: 화면마다 주소(hash)를 두어 뒤로 가기·새로고침이 동작하게 함 ---------- */
@@ -195,7 +217,7 @@ function leaveScoop() {
 function tabsHidden() { return !!ui.full || (ui.tab === 'scoop' && !!ui.scoop); }
 
 function renderTabs() {
-  const items = [['home', '홈'], ['collect', '컬렉션'], ['scoop', '스쿱'], ['my', 'MY']];
+  const items = [['home', L('홈', 'Home')], ['collect', L('컬렉션', 'Collection')], ['scoop', L('스쿱', 'Scoop')], ['my', 'MY']];
   $('tabs').innerHTML = items.map(([k, l]) =>
     `<button class="${ui.tab === k ? 'on' : ''}" onclick="go('${k}')">${l}</button>`).join('');
   $('tabs').classList.toggle('hidden', tabsHidden());
@@ -205,6 +227,7 @@ function render() {
   const v = $('view');
   const y = v.scrollTop;
   const moved = syncRoute();
+  document.documentElement.lang = lang();
   v.className = tabsHidden() ? 'full' : '';
   if (ui.full === 'onboarding') v.innerHTML = vOnboarding();
   else if (ui.full === 'withdrawn') v.innerHTML = vWithdrawn();
@@ -224,68 +247,71 @@ function render() {
 }
 
 function vNotFound() {
-  return `<div class="eyebrow">404</div><h1>페이지를 찾을 수 없어요</h1>
-    <div class="muted">주소가 바뀌었거나 잘못 입력된 주소예요.</div>
-    <button class="btn" onclick="go('home')">홈으로 가기</button>`;
+  return `<div class="eyebrow">404</div><h1>${L('페이지를 찾을 수 없어요', 'Page not found')}</h1>
+    <div class="muted">${L('주소가 바뀌었거나 잘못 입력된 주소예요.', 'The address may have changed or been mistyped.')}</div>
+    <button class="btn" onclick="go('home')">${L('홈으로 가기', 'Go home')}</button>`;
 }
 
 /* ---------- 시작하기 (온보딩) ---------- */
 function vOnboarding() {
-  return `<div class="eyebrow">시작하기</div>
+  return `<div class="eyebrow">${L('시작하기', 'Get started')}</div>
     <div class="illust">${PALETTE_DEMO.map((c, i) => `<div style="background:${c};height:${[120, 170, 90, 200, 140][i]}px"></div>`).join('')}</div>
-    <div class="muted" style="margin-top:8px">예시 팔레트: ${PALETTE_DEMO.join(' · ')}</div>
-    <h1 style="margin-top:16px">일상의 색을 스쿱하고<br>기록해 보세요</h1>
-    <div class="muted">게스트는 로그인 없이 이 기기에서 스쿱하고 컬렉션을 만들 수 있어요. 로그인하면 계정에 백업돼요.</div>
+    <div class="muted" style="margin-top:8px">${L('예시 팔레트', 'Sample palette')}: ${PALETTE_DEMO.join(' · ')}</div>
+    <h1 style="margin-top:16px">${L('일상의 색을 스쿱하고<br>기록해 보세요', 'Scoop everyday colors<br>and keep a record')}</h1>
+    <div class="muted">${L('게스트는 로그인 없이 이 기기에서 스쿱하고 컬렉션을 만들 수 있어요. 로그인하면 계정에 백업돼요.',
+      'Guests can scoop and build a collection on this device without signing in. Sign in to back up to your account.')}</div>
     <div style="margin-top:20px">
-      <button class="btn" onclick="startGuest()">게스트로 둘러보기</button>
-      <button class="btn ghost" onclick="login('google')">Google로 로그인</button>
-      <button class="btn dark" onclick="login('apple')">Apple로 로그인</button>
+      <button class="btn" onclick="startGuest()">${L('게스트로 둘러보기', 'Continue as guest')}</button>
+      <button class="btn ghost" onclick="login('google')">${L('Google로 로그인', 'Continue with Google')}</button>
+      <button class="btn dark" onclick="login('apple')">${L('Apple로 로그인', 'Continue with Apple')}</button>
     </div>
     <div class="muted" style="text-align:center;margin-top:20px">
-      계속하면 <span class="legal" onclick="showTerms()">서비스 이용약관</span> 및
-      <span class="legal strong" onclick="showPolicy()">개인정보 처리방침</span>에 동의하는 것으로 봅니다.
+      ${L('계속하면 ', 'By continuing, you agree to the ')}<span class="legal" onclick="showTerms()">${L('서비스 이용약관', 'Terms of Service')}</span>${L(' 및 ', ' and the ')}<span class="legal strong" onclick="showPolicy()">${L('개인정보 처리방침', 'Privacy Policy')}</span>${L('에 동의하는 것으로 봅니다.', '.')}
     </div>`;
 }
 function startGuest() {
   db.started = true; save();
   ui.full = null; ui.tab = 'home'; render();
-  toast('게스트로 시작했어요');
+  toast(L('게스트로 시작했어요', 'Started as a guest'));
 }
 
 /* ---------- 탈퇴 완료 ---------- */
 function vWithdrawn() {
-  return `<div class="eyebrow">탈퇴 완료</div>
-    <h1>탈퇴가 완료되었어요</h1>
-    <div class="banner dark-banner">수집한 색 ${ui.lastWithdrawn}개와 이미지, 팔레트, 계정 정보가 삭제되었어요. 복구할 수 없어요.</div>
-    <div class="muted" style="margin-top:16px">그동안 scoop me를 이용해 주셔서 감사해요. 다시 시작하고 싶으면 언제든 돌아와 주세요.</div>
-    <button class="btn" onclick="ui.full='onboarding';ui.lastWithdrawn=0;render()">처음 화면으로</button>`;
+  return `<div class="eyebrow">${L('탈퇴 완료', 'Account deleted')}</div>
+    <h1>${L('탈퇴가 완료되었어요', 'Your account has been deleted')}</h1>
+    <div class="banner dark-banner">${L(
+      `수집한 색 ${ui.lastWithdrawn}개와 이미지, 팔레트, 계정 정보는 ${DELETE_WITHIN.ko} 완전히 삭제돼요. 복구할 수 없어요.`,
+      `Your ${ui.lastWithdrawn} colors, images, palettes and account information will be fully deleted ${DELETE_WITHIN.en}. This cannot be undone.`)}</div>
+    <div class="muted" style="margin-top:16px">${L('그동안 scoop me를 이용해 주셔서 감사해요. 다시 시작하고 싶으면 언제든 돌아와 주세요.',
+      'Thank you for using scoop me. Come back anytime you want to start again.')}</div>
+    <button class="btn" onclick="ui.full='onboarding';ui.lastWithdrawn=0;render()">${L('처음 화면으로', 'Back to start')}</button>`;
 }
 
 /* ---------- 홈 ---------- */
 function vHome() {
   const n = colorCount();
-  let h = `<div class="eyebrow">홈</div><h1>오늘의 색 한 조각</h1>`;
+  let h = `<div class="eyebrow">${L('홈', 'Home')}</div><h1>${L('오늘의 색 한 조각', 'A color for today')}</h1>`;
   if (!db.homeNudgeClosed) {
     const hex = PALETTE_DEMO[new Date().getDate() % PALETTE_DEMO.length];
     h += `<div style="display:flex;gap:12px;align-items:center">
       <div class="sw" style="width:64px;height:64px;background:${hex}"></div>
-      <div class="muted" style="flex:1">${hex} · 강제 없는 영감 카드<br>
-      <span class="legal" onclick="closeNudgeCard()">닫기</span></div></div>`;
+      <div class="muted" style="flex:1">${hex} · ${L('강제 없는 영감 카드', 'An optional inspiration card')}<br>
+      <span class="legal" onclick="closeNudgeCard()">${L('닫기', 'Close')}</span></div></div>`;
   }
   if (n === 0) {
-    h += `<div class="muted" style="margin:24px 0">아직 수집한 색이 없어요. 첫 색을 스쿱해 볼까요?</div>
-      <button class="btn" onclick="go('scoop')">첫 스쿱 시작하기</button>`;
+    h += `<div class="muted" style="margin:24px 0">${L('아직 수집한 색이 없어요. 첫 색을 스쿱해 볼까요?', 'No colors yet. Shall we scoop your first one?')}</div>
+      <button class="btn" onclick="go('scoop')">${L('첫 스쿱 시작하기', 'Start your first scoop')}</button>`;
     return h;
   }
   const counts = {};
   db.colors.forEach(c => c.palette.forEach(x => counts[x] = (counts[x] || 0) + 1));
-  h += `<h2>수집 스펙트럼 (${n}색)</h2><div style="display:flex;height:120px;border-radius:12px;overflow:hidden">` +
+  h += `<h2>${L('수집 스펙트럼', 'Color spectrum')} (${colorsLabel(n)})</h2><div style="display:flex;height:120px;border-radius:12px;overflow:hidden">` +
     Object.keys(counts).map(x => `<div title="${x}" style="flex:${counts[x]};background:${x}"></div>`).join('') + `</div>`;
-  h += `<button class="btn" onclick="go('scoop')">스쿱 시작하기</button>`;
-  h += `<h2>최근 스쿱</h2><div class="grid">` + db.colors.slice(-4).reverse().map(c =>
+  h += `<button class="btn" onclick="go('scoop')">${L('스쿱 시작하기', 'Start a scoop')}</button>`;
+  h += `<h2>${L('최근 스쿱', 'Recent scoops')}</h2><div class="grid">` + db.colors.slice(-4).reverse().map(c =>
     `<div style="cursor:pointer" onclick="openDetail('${c.id}')">
       <div class="thumb" style="background-image:url(${c.img})"></div>
-      <div class="muted" style="margin-top:4px">${fmtDate(c.date)} · 색 ${c.palette.length}개${c.memo ? ' · ' + esc(shortMemo(c.memo)) : ''}</div></div>`).join('') + `</div>`;
+      <div class="muted" style="margin-top:4px">${fmtDate(c.date)} · ${colorsLabel(c.palette.length)}${c.memo ? ' · ' + esc(shortMemo(c.memo)) : ''}</div></div>`).join('') + `</div>`;
   return h;
 }
 function closeNudgeCard() { db.homeNudgeClosed = true; save(); render(); }
@@ -294,15 +320,17 @@ function closeNudgeCard() { db.homeNudgeClosed = true; save(); render(); }
 function vCollect() {
   const pal = db.colors.length;
   let h = `<div class="row" style="align-items:flex-end;justify-content:space-between">
-      <div><div class="eyebrow">컬렉션</div><h1 style="margin-bottom:0">팔레트 ${pal}개</h1></div>
-      ${pal ? `<button class="btn ghost" style="width:auto;padding:0 14px;height:36px;min-height:36px;margin:0" onclick="ui.editColl=!ui.editColl;render()">${ui.editColl ? '완료' : '편집'}</button>` : ''}
+      <div><div class="eyebrow">${L('컬렉션', 'Collection')}</div><h1 style="margin-bottom:0">${palLabel(pal)}</h1></div>
+      ${pal ? `<button class="btn ghost" style="width:auto;padding:0 14px;height:36px;min-height:36px;margin:0" onclick="ui.editColl=!ui.editColl;render()">${ui.editColl ? L('완료', 'Done') : L('편집', 'Edit')}</button>` : ''}
     </div>`;
-  if (!pal) return h + `<div class="muted" style="margin:12px 0 16px">저장된 팔레트가 없어요. 첫 색을 스쿱해 보세요.</div>
-    <button class="btn" onclick="go('scoop')">첫 스쿱하기</button>`;
-  h += `<div class="muted" style="margin:8px 0 12px">${ui.editColl ? '삭제할 팔레트의 ✕ 를 누르세요.' : '팔레트를 누르면 상세를 볼 수 있어요.'}</div>`;
+  if (!pal) return h + `<div class="muted" style="margin:12px 0 16px">${L('저장된 팔레트가 없어요. 첫 색을 스쿱해 보세요.', 'No saved palettes yet. Scoop your first color.')}</div>
+    <button class="btn" onclick="go('scoop')">${L('첫 스쿱하기', 'Start your first scoop')}</button>`;
+  h += `<div class="muted" style="margin:8px 0 12px">${ui.editColl
+    ? L('삭제할 팔레트의 ✕ 를 누르세요.', 'Tap ✕ on a palette to delete it.')
+    : L('팔레트를 누르면 상세를 볼 수 있어요.', 'Tap a palette to see its details.')}</div>`;
   h += `<div class="grid">` + db.colors.slice().reverse().map(c =>
     `<div style="cursor:pointer"><div class="thumb" style="background-image:url(${c.img})" onclick="${ui.editColl ? '' : `openDetail('${c.id}')`}">
-      ${ui.editColl ? `<button class="xbtn" title="삭제" onclick="event.stopPropagation();deleteColor('${c.id}')">×</button>` : ''}</div>
+      ${ui.editColl ? `<button class="xbtn" title="${L('삭제', 'Delete')}" onclick="event.stopPropagation();deleteColor('${c.id}')">×</button>` : ''}</div>
       <div class="muted" style="margin-top:4px">${c.palette.join(' · ')}${c.bookmark ? ' ★' : ''}</div></div>`).join('') + `</div>`;
   return h;
 }
@@ -310,26 +338,26 @@ function vCollect() {
 function openDetail(id) {
   const c = db.colors.find(x => x.id === id);
   if (!c) return;
-  openModal(`<div class="eyebrow">팔레트 상세</div>
+  openModal(`<div class="eyebrow">${L('팔레트 상세', 'Palette details')}</div>
     <img src="${c.img}" alt="">
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${c.palette.map(h => `<button class="sw" title="${h} 복사" style="background:${h}" onclick="copyHex('${h}')"></button>`).join('')}</div>
-    <div class="muted">${c.palette.join(' · ')}<br>색을 누르면 HEX 코드가 복사돼요.</div>
-    <div class="muted">${c.memo ? esc(c.memo) : '기록 없음'}</div>
-    <div class="muted">${new Date(c.date).toLocaleDateString('ko-KR')}</div>
-    <button class="btn ghost" onclick="toggleBookmark('${c.id}')">${c.bookmark ? '북마크 해제 ★' : '북마크하기 ☆'}</button>
-    <button class="btn danger" onclick="deleteColor('${c.id}')">이 팔레트 삭제</button>`);
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${c.palette.map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="copyHex('${h}')"></button>`).join('')}</div>
+    <div class="muted">${c.palette.join(' · ')}<br>${L('색을 누르면 HEX 코드가 복사돼요.', 'Tap a color to copy its HEX code.')}</div>
+    <div class="muted">${c.memo ? esc(c.memo) : L('기록 없음', 'No note')}</div>
+    <div class="muted">${fmtFull(c.date)}</div>
+    <button class="btn ghost" onclick="toggleBookmark('${c.id}')">${c.bookmark ? L('북마크 해제 ★', 'Remove bookmark ★') : L('북마크하기 ☆', 'Bookmark ☆')}</button>
+    <button class="btn danger" onclick="deleteColor('${c.id}')">${L('이 팔레트 삭제', 'Delete this palette')}</button>`);
 }
 function toggleBookmark(id) {
   const c = db.colors.find(x => x.id === id);
   if (c) {
     c.bookmark = !c.bookmark; save();
-    toast(c.bookmark ? '북마크에 추가했어요' : '북마크를 해제했어요');
+    toast(c.bookmark ? L('북마크에 추가했어요', 'Bookmarked') : L('북마크를 해제했어요', 'Bookmark removed'));
   }
   render();
   openDetail(id); // 상세 화면에 머문 채 상태만 바뀌도록 다시 그림
 }
 function copyHex(h) {
-  const done = () => toast(`${h} 복사됐어요`);
+  const done = () => toast(L(`${h} 복사됐어요`, `${h} copied`));
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(h).then(done, () => fallbackCopy(h, done));
   } else fallbackCopy(h, done);
@@ -341,58 +369,58 @@ function fallbackCopy(text, done) {
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) {}
   a.remove();
-  ok ? done() : toast('복사하지 못했어요. HEX 코드를 직접 선택해 주세요');
+  ok ? done() : toast(L('복사하지 못했어요. HEX 코드를 직접 선택해 주세요', 'Could not copy. Please select the HEX code manually.'));
 }
 function deleteColor(id) {
-  askConfirm('이 팔레트를 삭제할까요? 삭제하면 되돌릴 수 없어요.', '삭제', () => {
+  askConfirm(L('이 팔레트를 삭제할까요? 삭제하면 되돌릴 수 없어요.', 'Delete this palette? This cannot be undone.'), L('삭제', 'Delete'), () => {
     db.colors = db.colors.filter(x => x.id !== id);
-    save(); closeModal(); render(); toast('팔레트를 삭제했어요');
+    save(); closeModal(); render(); toast(L('팔레트를 삭제했어요', 'Palette deleted'));
   }, true);
 }
 
-/* ---------- 스쿱 (촬영 → 색 피킹·기록 → 저장) ---------- */
+/* ---------- 스쿱 (촬영 → 색 고르기·기록 → 저장) ---------- */
 function vScoop() {
   const s = ui.scoop;
   if (s && s.step === 'camera') {
     if (s.denied) {
-      return `<div class="eyebrow">카메라 권한</div><h1>카메라 권한이 꺼져 있어요</h1>
-        <div class="banner">색을 스쿱하려면 카메라 접근을 허용해 주세요.</div>
+      return `<div class="eyebrow">${L('카메라 권한', 'Camera access')}</div><h1>${L('카메라 권한이 꺼져 있어요', 'Camera access is off')}</h1>
+        <div class="banner">${L('색을 스쿱하려면 카메라 접근을 허용해 주세요.', 'Allow camera access to scoop colors.')}</div>
         <div class="muted" style="margin-top:12px">
-          · iPhone: 설정 › scoop me › 카메라를 켜 주세요<br>
-          · Android: 설정 › 앱 › scoop me › 권한 › 카메라를 허용해 주세요<br>
-          · 웹 브라우저: 주소창의 카메라 아이콘에서 허용할 수 있어요
+          ${L('· iPhone: 설정 › scoop me › 카메라를 켜 주세요', '· iPhone: Settings › scoop me › Camera, turn it on')}<br>
+          ${L('· Android: 설정 › 앱 › scoop me › 권한 › 카메라를 허용해 주세요', '· Android: Settings › Apps › scoop me › Permissions, allow Camera')}<br>
+          ${L('· 웹 브라우저: 주소창의 카메라 아이콘에서 허용할 수 있어요', '· Web browser: allow it from the camera icon in the address bar')}
         </div>
-        <button class="btn" onclick="openCamera(true)">다시 시도</button>
-        <label class="btn ghost">앨범에서 선택<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>
-        <button class="btn link" onclick="scoopCancel()">취소</button>`;
+        <button class="btn" onclick="openCamera(true)">${L('다시 시도', 'Try again')}</button>
+        <label class="btn ghost">${L('앨범에서 선택', 'Choose from album')}<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>
+        <button class="btn link" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
     }
-    return `<div class="eyebrow">촬영</div><h1>사진 촬영</h1>
+    return `<div class="eyebrow">${L('촬영', 'Capture')}</div><h1>${L('사진 촬영', 'Take a photo')}</h1>
       <video id="cam" class="cam" autoplay playsinline muted></video>
-      <button class="btn" onclick="snap()">촬영</button>
-      <button class="btn ghost" onclick="scoopCancel()">취소</button>`;
+      <button class="btn" onclick="snap()">${L('촬영', 'Capture')}</button>
+      <button class="btn ghost" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
   }
   if (!s || !s.step || s.step === 'pick') {
-    return `<div class="eyebrow">스쿱</div><h1>일상의 색 스쿱</h1>
-      <div class="muted">사진을 촬영하거나 앨범에서 골라 주세요.</div>
-      <button class="btn" style="margin-top:20px" onclick="openCamera()">사진 촬영</button>
-      <label class="btn ghost">앨범에서 선택<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>`;
+    return `<div class="eyebrow">${L('스쿱', 'Scoop')}</div><h1>${L('일상의 색 스쿱', 'Scoop everyday color')}</h1>
+      <div class="muted">${L('사진을 촬영하거나 앨범에서 골라 주세요.', 'Take a photo or choose one from your album.')}</div>
+      <button class="btn" style="margin-top:20px" onclick="openCamera()">${L('사진 촬영', 'Take a photo')}</button>
+      <label class="btn ghost">${L('앨범에서 선택', 'Choose from album')}<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>`;
   }
   if (s.step === 'record') {
-    return `<div class="eyebrow">컬러 피킹</div><h1>색 고르기</h1>
+    return `<div class="eyebrow">${L('컬러 피킹', 'Color picking')}</div><h1>${L('색 고르기', 'Pick colors')}</h1>
       <canvas id="picker" class="picker"></canvas>
-      <div class="muted" style="margin-top:6px">이미지를 탭하면 그 지점의 색이 추가됩니다. 칩을 누르면 제거돼요.</div>
+      <div class="muted" style="margin-top:6px">${L('이미지를 탭하면 그 지점의 색이 추가됩니다. 칩을 누르면 제거돼요.', 'Tap the image to add the color at that spot. Tap a chip to remove it.')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${s.picked.map((h, i) =>
-        `<span class="sw" title="${h} 제거" style="background:${h}" onclick="unpick(${i})"></span>`).join('')}</div>
-      <div class="muted">${s.picked.length ? s.picked.join(' · ') : '선택한 색이 없어요'}</div>
-      <textarea placeholder="오늘의 색은 어땠나요? 메모를 남겨 보세요." oninput="ui.scoop.memo=this.value;ui.scoop.dirty=true">${esc(s.memo)}</textarea>
-      <button class="btn" ${s.picked.length ? '' : 'disabled'} onclick="saveScoop()">컬렉션에 저장</button>
-      <button class="btn ghost" onclick="scoopCancel()">취소</button>`;
+        `<span class="sw" title="${h}" style="background:${h}" onclick="unpick(${i})"></span>`).join('')}</div>
+      <div class="muted">${s.picked.length ? s.picked.join(' · ') : L('선택한 색이 없어요', 'No colors picked yet')}</div>
+      <textarea placeholder="${L('오늘의 색은 어땠나요? 메모를 남겨 보세요.', 'How did today’s color feel? Leave a note.')}" oninput="ui.scoop.memo=this.value;ui.scoop.dirty=true">${esc(s.memo)}</textarea>
+      <button class="btn" ${s.picked.length ? '' : 'disabled'} onclick="saveScoop()">${L('컬렉션에 저장', 'Save to collection')}</button>
+      <button class="btn ghost" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
   }
-  return `<div class="eyebrow">저장 완료</div><h1>저장했어요</h1>
-    <div class="banner dark-banner">컬렉션에 저장했어요. 홈 스펙트럼에 반영됩니다.</div>
-    <button class="btn" onclick="go('collect')">컬렉션 보기</button>
-    <button class="btn ghost" onclick="go('home')">홈으로</button>
-    <button class="btn link" onclick="ui.scoop={step:'pick'};render()">한 번 더 스쿱하기</button>`;
+  return `<div class="eyebrow">${L('저장 완료', 'Saved')}</div><h1>${L('저장했어요', 'Saved')}</h1>
+    <div class="banner dark-banner">${L('컬렉션에 저장했어요. 홈 스펙트럼에 반영됩니다.', 'Saved to your collection. It appears in the home spectrum.')}</div>
+    <button class="btn" onclick="go('collect')">${L('컬렉션 보기', 'View collection')}</button>
+    <button class="btn ghost" onclick="go('home')">${L('홈으로', 'Go home')}</button>
+    <button class="btn link" onclick="ui.scoop={step:'pick'};render()">${L('한 번 더 스쿱하기', 'Scoop once more')}</button>`;
 }
 
 async function openCamera(retry) {
@@ -401,7 +429,7 @@ async function openCamera(retry) {
   render();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     ui.scoop.denied = true; render();
-    if (retry) toast('이 기기에서는 카메라를 사용할 수 없어요. 앨범에서 골라 주세요');
+    if (retry) toast(L('이 기기에서는 카메라를 사용할 수 없어요. 앨범에서 골라 주세요', 'The camera is not available on this device. Please choose from your album.'));
     return;
   }
   try {
@@ -413,13 +441,13 @@ async function openCamera(retry) {
     if (!ui.scoop || ui.scoop.step !== 'camera') return;
     ui.scoop.denied = true;
     render();
-    if (retry) toast('카메라를 열지 못했어요. 권한을 확인한 뒤 다시 시도해 주세요');
+    if (retry) toast(L('카메라를 열지 못했어요. 권한을 확인한 뒤 다시 시도해 주세요', 'Could not open the camera. Check the permission and try again.'));
   }
 }
 
 function snap() {
   const v = $('cam');
-  if (!v || !v.videoWidth) { toast('카메라를 준비하는 중이에요'); return; }
+  if (!v || !v.videoWidth) { toast(L('카메라를 준비하는 중이에요', 'Camera is getting ready')); return; }
   const c = document.createElement('canvas');
   c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0);
@@ -457,7 +485,7 @@ function drawPicker() {
       const y = Math.min(cv.height - 1, Math.floor((e.clientY - r.top) * cv.height / r.height));
       const d = ctx.getImageData(x, y, 1, 1).data;
       const hex = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
-      if (ui.scoop.picked.includes(hex)) { toast('이미 추가된 색이에요'); return; }
+      if (ui.scoop.picked.includes(hex)) { toast(L('이미 추가된 색이에요', 'This color is already added')); return; }
       ui.scoop.picked.push(hex);
       ui.scoop.dirty = true;
       render();
@@ -470,7 +498,7 @@ function unpick(i) { ui.scoop.picked.splice(i, 1); ui.scoop.dirty = true; render
 function scoopCancel() {
   const s = ui.scoop;
   if (s && s.step === 'record' && (s.picked.length || (s.memo || '').trim())) {
-    askConfirm('작성 중인 내용이 사라져요. 취소할까요?', '취소하기', () => { leaveScoop(); render(); }, true);
+    askConfirm(L('작성 중인 내용이 사라져요. 취소할까요?', 'Your draft will be lost. Cancel?'), L('취소하기', 'Cancel anyway'), () => { leaveScoop(); render(); }, true);
     return;
   }
   leaveScoop(); render();
@@ -505,17 +533,20 @@ async function saveScoop() {
   if (!db.user && colorCount() >= db.nextNudge) showNudge(false);
 }
 
-/* ---------- 로그인 (L-01, 프로토타입) ---------- */
+/* ---------- 로그인 (프로토타입) ---------- */
 function showNudge(fromProfile) {
   const n = colorCount();
-  openModal(`<div class="eyebrow">로그인</div>
-    <div style="font-size:20px;font-weight:700;line-height:1.4">${n ? `수집한 ${n}색, 잃어버리지 않게 백업할까요?` : '로그인하고 기록을 백업해 보세요'}</div>
-    <div class="muted">기존 계정이 있다면 이 기기의 기록이 계정에 합쳐져요.</div>
-    <button class="btn ghost" onclick="login('google')">Google로 로그인</button>
-    <button class="btn dark" onclick="login('apple')">Apple로 로그인</button>
-    <button class="btn link" onclick="${fromProfile ? 'closeModal()' : 'laterNudge()'}">나중에 하기</button>
-    <div class="muted" style="font-size:12px;text-align:center">로그인 시 <span class="legal" onclick="showPolicy()">개인정보 처리방침</span>에 동의하는 것으로 봅니다.</div>
-    <div class="muted" style="font-size:12px">프로토타입: 실제 소셜 로그인은 연결되어 있지 않아요. 선택하면 로그인 상태만 보여 줍니다.</div>`);
+  openModal(`<div class="eyebrow">${L('로그인', 'Sign in')}</div>
+    <div style="font-size:20px;font-weight:700;line-height:1.4">${n
+      ? L(`수집한 ${n}색, 잃어버리지 않게 백업할까요?`, `Back up your ${n} ${n === 1 ? 'color' : 'colors'} so you do not lose them?`)
+      : L('로그인하고 기록을 백업해 보세요', 'Sign in to back up your records')}</div>
+    <div class="muted">${L('기존 계정이 있다면 이 기기의 기록이 계정에 합쳐져요.', 'If you already have an account, records on this device will be merged into it.')}</div>
+    <button class="btn ghost" onclick="login('google')">${L('Google로 로그인', 'Continue with Google')}</button>
+    <button class="btn dark" onclick="login('apple')">${L('Apple로 로그인', 'Continue with Apple')}</button>
+    <button class="btn link" onclick="${fromProfile ? 'closeModal()' : 'laterNudge()'}">${L('나중에 하기', 'Maybe later')}</button>
+    <div class="muted" style="font-size:12px;text-align:center">${L('로그인 시 ', 'By signing in you agree to the ')}<span class="legal" onclick="showPolicy()">${L('개인정보 처리방침', 'Privacy Policy')}</span>${L('에 동의하는 것으로 봅니다.', '.')}</div>
+    <div class="muted" style="font-size:12px">${L('프로토타입: 실제 소셜 로그인은 연결되어 있지 않아요. 선택하면 로그인 상태만 보여 줍니다.',
+      'Prototype: real social sign-in is not connected. Choosing a provider only shows a signed-in state.')}</div>`);
 }
 function laterNudge() {
   db.nextNudge = colorCount() + 3;
@@ -531,34 +562,38 @@ function login(provider) {
   db.accountColors = [];
   db.started = true;
   save(); closeModal(); ui.full = null; ui.tab = 'home'; ui.sub = null; render();
-  toast(guestCount ? `이 기기의 색 ${guestCount}개를 계정에 합쳤어요` : '로그인했어요');
+  toast(guestCount
+    ? L(`이 기기의 색 ${guestCount}개를 계정에 합쳤어요`, `Merged ${guestCount} ${guestCount === 1 ? 'color' : 'colors'} from this device into your account`)
+    : L('로그인했어요', 'Signed in'));
 }
 
 /* ---------- MY ---------- */
+function providerName(p) { return p === 'google' ? 'Google' : 'Apple'; }
 function vMy() {
   const m = db.user;
   let h = `<div class="eyebrow">MY</div>`;
   if (!m) {
-    h += `<div class="banner" style="margin-bottom:16px">데이터는 이 기기에만 저장돼요. 앱을 삭제하면 사라져요.</div>
+    h += `<div class="banner" style="margin-bottom:16px">${L('데이터는 이 기기에만 저장돼요. 앱을 삭제하면 사라져요.', 'Data is stored only on this device. Deleting the app removes it.')}</div>
       <div style="display:flex;gap:14px;align-items:center">
         <div style="width:64px;height:64px;border-radius:50%;background:#E5E7EB"></div>
-        <div><div style="font-size:18px;font-weight:700">게스트</div>
-        <div class="muted">수집 ${colorCount()}색 · 이 기기에 저장됨</div></div></div>
-      <button class="btn" onclick="showNudge(true)">로그인하고 데이터 백업하기</button>`;
+        <div><div style="font-size:18px;font-weight:700">${L('게스트', 'Guest')}</div>
+        <div class="muted">${L(`수집 ${colorCount()}색 · 이 기기에 저장됨`, `${colorsLabel(colorCount())} · saved on this device`)}</div></div></div>
+      <button class="btn" onclick="showNudge(true)">${L('로그인하고 데이터 백업하기', 'Sign in and back up')}</button>`;
   } else {
     h += `<div style="display:flex;gap:14px;align-items:center">
         <div style="width:64px;height:64px;border-radius:50%;background:#E5E7EB"></div>
         <div><div style="font-size:18px;font-weight:700">${esc(m.nick)}</div>
-        <div class="muted">${m.provider === 'google' ? 'Google' : 'Apple'} 계정 · 수집 ${colorCount()}색</div></div></div>
-      <div class="legal" style="color:#2F6BFF;margin-top:10px;display:inline-block" onclick="goSub('edit')">프로필 편집 ›</div>`;
+        <div class="muted">${providerName(m.provider)} ${L('계정', 'account')} · ${colorsLabel(colorCount())}</div></div></div>
+      <div class="legal" style="color:#2F6BFF;margin-top:10px;display:inline-block" onclick="goSub('edit')">${L('프로필 편집 ›', 'Edit profile ›')}</div>`;
   }
   const top = topHex();
-  h += `<div class="muted" style="margin:14px 0">대표 색상: ${top ?
+  h += `<div class="muted" style="margin:14px 0">${L('대표 색상', 'Top color')}: ${top ?
     `<span class="sw" style="width:16px;height:16px;border-radius:4px;vertical-align:middle;background:${top}"></span> ${top}` : '—'}</div>`;
-  h += `<div class="list">${[['mycolors', '1. 내 색상 자산'], ['settings', '2. 서비스 설정'], ['support', '3. 고객지원'], ['terms', '4. 약관 및 정보']]
+  h += `<div class="list">${[['mycolors', L('1. 내 색상 자산', '1. My color assets')], ['settings', L('2. 서비스 설정', '2. Settings')], ['support', L('3. 고객지원', '3. Support')], ['terms', L('4. 약관 및 정보', '4. Terms and info')]]
     .map(([k, l]) => `<div onclick="goSub('${k}')">${l}<span style="color:#9CA3AF">›</span></div>`).join('')}</div>`;
-  if (m) h += `<button class="btn ghost" style="margin-top:24px" onclick="logout()">로그아웃</button>
-    <div class="muted" style="margin-top:6px">로그아웃하면 계정 기록은 이 기기에서 보이지 않아요. 다시 로그인하면 불러와요.</div>`;
+  if (m) h += `<button class="btn ghost" style="margin-top:24px" onclick="logout()">${L('로그아웃', 'Log out')}</button>
+    <div class="muted" style="margin-top:6px">${L('로그아웃하면 계정 기록은 이 기기에서 보이지 않아요. 다시 로그인하면 불러와요.',
+      'After logging out, account records are hidden on this device. Sign in again to load them.')}</div>`;
   return h;
 }
 
@@ -578,144 +613,161 @@ function vMyColors() {
   const weekAgo = Date.now() - 7 * 864e5;
   const week = db.colors.filter(c => new Date(c.date).getTime() > weekAgo).length;
   const bm = db.colors.filter(c => c.bookmark).length;
-  let h = `<h1>내 색상 자산</h1>
-    <div class="muted">수집한 색 ${colorCount()}개 · 이번 주 스쿱 ${week}팔레트 · 북마크 ${bm}팔레트 · 대표 색 ${topHex() || '—'}</div>`;
-  if (!db.colors.length) return h + `<div class="muted" style="margin:16px 0">수집한 색이 없어요. 첫 스쿱으로 시작해 보세요.</div>
-    <button class="btn" onclick="go('scoop')">첫 스쿱하기</button>`;
-  h += `<h2>수집한 모든 색</h2><div style="display:flex;gap:8px;flex-wrap:wrap">` +
+  let h = `<h1>${L('내 색상 자산', 'My color assets')}</h1>
+    <div class="muted">${L(`수집한 색 ${colorCount()}개 · 이번 주 스쿱 ${week}팔레트 · 북마크 ${bm}팔레트 · 대표 색 ${topHex() || '—'}`,
+      `${colorsLabel(colorCount())} · ${week} palettes this week · ${bm} bookmarked · top color ${topHex() || '—'}`)}</div>`;
+  if (!db.colors.length) return h + `<div class="muted" style="margin:16px 0">${L('수집한 색이 없어요. 첫 스쿱으로 시작해 보세요.', 'No colors yet. Start with your first scoop.')}</div>
+    <button class="btn" onclick="go('scoop')">${L('첫 스쿱하기', 'Start your first scoop')}</button>`;
+  h += `<h2>${L('수집한 모든 색', 'All collected colors')}</h2><div style="display:flex;gap:8px;flex-wrap:wrap">` +
     db.colors.slice().reverse().flatMap(c => c.palette.map(x =>
       `<button class="sw" title="${x}" style="background:${x}" onclick="openDetail('${c.id}')"></button>`)).join('') + `</div>`;
-  h += `<div class="muted" style="margin-top:12px">팔레트를 지우려면 컬렉션 탭에서 편집을 눌러 주세요.</div>`;
+  h += `<div class="muted" style="margin-top:12px">${L('팔레트를 지우려면 컬렉션 탭에서 편집을 눌러 주세요.', 'To delete palettes, tap Edit on the Collection tab.')}</div>`;
   return h;
 }
 
 function vEdit() {
-  if (!db.user) return `<h1>프로필 편집</h1><div class="muted">로그인 후 편집할 수 있어요.</div>`;
-  return `<h1>프로필 편집</h1>
-    <div class="muted">닉네임 (2~12자, 특수문자 제외)</div>
+  if (!db.user) return `<h1>${L('프로필 편집', 'Edit profile')}</h1><div class="muted">${L('로그인 후 편집할 수 있어요.', 'Sign in to edit your profile.')}</div>`;
+  return `<h1>${L('프로필 편집', 'Edit profile')}</h1>
+    <div class="muted">${L('닉네임 (2~12자, 특수문자 제외)', 'Nickname (2–12 characters, no special characters)')}</div>
     <input id="nick" value="${esc(db.user.nick)}" maxlength="20">
     <div class="err" id="nickErr"></div>
-    <button class="btn" onclick="saveNick()">저장</button>
-    <button class="btn ghost" onclick="goSub(null)">취소</button>`;
+    <button class="btn" onclick="saveNick()">${L('저장', 'Save')}</button>
+    <button class="btn ghost" onclick="goSub(null)">${L('취소', 'Cancel')}</button>`;
 }
 function saveNick() {
   const v = ($('nick').value || '').trim();
   const err = $('nickErr');
-  if (v.length < 2 || v.length > 12) { err.textContent = '2~12자로 입력해 주세요'; return; }
-  if (!/^[가-힣A-Za-z0-9]+$/.test(v)) { err.textContent = '특수문자는 사용할 수 없어요'; return; }
-  if (RESERVED.includes(v.toLowerCase())) { err.textContent = '이미 사용 중인 닉네임입니다'; return; }
+  if (v.length < 2 || v.length > 12) { err.textContent = L('2~12자로 입력해 주세요', 'Use 2–12 characters'); return; }
+  if (!/^[가-힣A-Za-z0-9]+$/.test(v)) { err.textContent = L('특수문자는 사용할 수 없어요', 'Special characters are not allowed'); return; }
+  if (RESERVED.includes(v.toLowerCase())) { err.textContent = L('이미 사용 중인 닉네임입니다', 'This nickname is already in use'); return; }
   db.user.nick = v; db.lastNick = v;
-  save(); ui.sub = null; render(); toast('프로필을 저장했어요');
+  save(); ui.sub = null; render(); toast(L('프로필을 저장했어요', 'Profile saved'));
 }
 
 function vSettings() {
   const s = db.settings;
-  let h = `<h1>서비스 설정</h1><h2>계정 관리</h2>`;
-  if (!db.user) h += `<div class="muted">비회원은 계정 설정이 없어요. 로그인하면 백업할 수 있어요.</div>`;
-  else h += `<div class="list"><div>${db.user.provider === 'google' ? 'Google' : 'Apple'} 계정 연동<span class="muted">연결됨</span></div>
-    <div onclick="withdraw()" style="color:#DC2626">탈퇴하기<span>›</span></div></div>`;
-  h += `<h2>알림 설정</h2>
+  let h = `<h1>${L('서비스 설정', 'Settings')}</h1><h2>${L('계정 관리', 'Account')}</h2>`;
+  if (!db.user) h += `<div class="muted">${L('비회원은 계정 설정이 없어요. 로그인하면 백업할 수 있어요.', 'Guests have no account settings. Sign in to back up your records.')}</div>`;
+  else h += `<div class="list"><div>${providerName(db.user.provider)} ${L('계정 연동', 'account link')}<span class="muted">${L('연결됨', 'Connected')}</span></div>
+    <div onclick="withdraw()" style="color:#DC2626">${L('탈퇴하기', 'Delete account')}<span>›</span></div></div>`;
+  h += `<h2>${L('알림 설정', 'Notifications')}</h2>
     <div class="list">
-      <div><span>데일리 스쿱 리마인드 (PUSH)</span>
+      <div><span>${L('데일리 스쿱 리마인드 (PUSH)', 'Daily scoop reminder (push)')}</span>
         <label class="switch"><input type="checkbox" ${s.daily ? 'checked' : ''} onchange="setSetting('daily',this.checked)"><span></span></label></div>
-      <div><span>마케팅 정보 수신 동의 (선택)</span>
+      <div><span>${L('마케팅 정보 수신 동의 (선택)', 'Marketing messages (optional)')}</span>
         <label class="switch"><input type="checkbox" ${s.marketing ? 'checked' : ''} onchange="setSetting('marketing',this.checked)"><span></span></label></div>
     </div>
-    <div class="muted" style="margin-top:6px">마케팅 수신은 선택 사항이며, 동의하지 않아도 서비스를 이용할 수 있어요.</div>
-    <h2>언어</h2>
-    <div class="list"><div><span>표시 언어</span><span class="muted">한국어</span></div></div>
-    <div class="muted" style="margin-top:8px">영어 화면은 준비 중이에요. 지원되면 여기서 바꿀 수 있어요.</div>`;
+    <div class="muted" style="margin-top:6px">${L('마케팅 수신은 선택 사항이며, 동의하지 않아도 서비스를 이용할 수 있어요.', 'Marketing consent is optional. You can use the service without it.')}</div>
+    <h2>${L('언어', 'Language')}</h2>
+    <div class="list"><div><span>${L('표시 언어', 'Display language')}</span>
+      <select id="lang" style="width:auto;margin:0" onchange="setSetting('lang',this.value)">
+        ${[['system', L('시스템 기본', 'System default')], ['ko', '한국어'], ['en', 'English']].map(([v, l]) =>
+          `<option value="${v}" ${(s.lang || 'system') === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select></div></div>
+    <div class="muted" style="margin-top:8px">${L('선택한 언어로 화면이 바로 바뀌어요. 약관과 개인정보 처리방침 원문은 한국어로 제공돼요.',
+      'Screens switch to the selected language right away. The Terms and Privacy Policy are provided in Korean.')}</div>`;
   return h;
 }
-function setSetting(k, v) { db.settings[k] = v; save(); }
+function setSetting(k, v) { db.settings[k] = v; save(); render(); }
 
 function withdraw() {
-  askConfirm('탈퇴하면 수집한 색상, 이미지, 팔레트가 모두 즉시 삭제되며 복구할 수 없어요. 계속할까요?', '계속', askWithdrawWord, true);
+  askConfirm(L(`탈퇴하면 수집한 색상, 이미지, 팔레트가 모두 삭제되며 ${DELETE_WITHIN.ko} 완전히 파기돼요. 복구할 수 없어요. 계속할까요?`,
+    `Deleting your account removes all colors, images and palettes, and they are fully destroyed ${DELETE_WITHIN.en}. This cannot be undone. Continue?`),
+    L('계속', 'Continue'), askWithdrawWord, true);
 }
 function askWithdrawWord() {
-  openModal(`<div class="eyebrow">탈퇴하기</div>
-    <div style="font-size:17px;font-weight:700;line-height:1.5">확인을 위해 "탈퇴"를 입력해 주세요</div>
-    <input id="wd" placeholder="탈퇴" autocomplete="off">
+  const w = WITHDRAW_WORD[lang()];
+  openModal(`<div class="eyebrow">${L('탈퇴하기', 'Delete account')}</div>
+    <div style="font-size:17px;font-weight:700;line-height:1.5">${L(`확인을 위해 "${w}"를 입력해 주세요`, `To confirm, type "${w}"`)}</div>
+    <input id="wd" placeholder="${w}" autocomplete="off">
     <div class="err" id="wdErr"></div>
-    <button class="btn danger" onclick="doWithdraw()">탈퇴 완료하기</button>
-    <button class="btn ghost" onclick="closeModal()">돌아가기</button>`);
+    <button class="btn danger" onclick="doWithdraw()">${L('탈퇴 완료하기', 'Delete account')}</button>
+    <button class="btn ghost" onclick="closeModal()">${L('돌아가기', 'Go back')}</button>`);
 }
 function doWithdraw() {
-  if ((($('wd') && $('wd').value) || '').trim() !== '탈퇴') {
-    $('wdErr').textContent = '"탈퇴"를 정확히 입력해 주세요';
+  const w = WITHDRAW_WORD[lang()];
+  if ((($('wd') && $('wd').value) || '').trim() !== w) {
+    $('wdErr').textContent = L(`"${w}"를 정확히 입력해 주세요`, `Please type "${w}" exactly`);
     return;
   }
   closeModal();
   ui.lastWithdrawn = colorCount();
   leaveScoop();
+  const keepLang = db.settings.lang;
   db = defaultDb();
+  db.settings.lang = keepLang;
   save();
   ui.sub = null; ui.tab = 'my'; ui.full = 'withdrawn';
   render();
 }
 
 function logout() {
-  askConfirm('로그아웃할까요? 계정 기록은 이 기기에서 보이지 않게 되고, 다시 로그인하면 불러와요.', '로그아웃', () => {
+  askConfirm(L('로그아웃할까요? 계정 기록은 이 기기에서 보이지 않게 되고, 다시 로그인하면 불러와요.',
+    'Log out? Account records will be hidden on this device. Sign in again to load them.'), L('로그아웃', 'Log out'), () => {
     // 계정 기록을 따로 보관해 게스트 화면에 노출되지 않게 함
     db.accountColors = db.colors.slice();
     db.colors = [];
     db.user = null; db.started = false; save();
     leaveScoop(); ui.sub = null; ui.tab = 'home'; ui.full = 'onboarding';
-    render(); toast('로그아웃했어요');
+    render(); toast(L('로그아웃했어요', 'Logged out'));
   }, true);
 }
 
 /* ---------- 고객지원 ---------- */
 function vSupport() {
-  let h = `<h1>고객지원</h1><h2>공지사항</h2><div class="list">` +
+  let h = `<h1>${L('고객지원', 'Support')}</h1><h2>${L('공지사항', 'Notices')}</h2><div class="list">` +
     NOTICES.map((n, i) => `<div class="block" onclick="ui.noticeOpen=${ui.noticeOpen === i ? -1 : i};render()">
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:0;min-height:0">${esc(n.t)}<span style="color:#9CA3AF">${ui.noticeOpen === i ? '⌃' : '⌄'}</span></div>
-      ${ui.noticeOpen === i ? `<div class="muted" style="margin-top:6px">${esc(n.b)}</div>` : ''}</div>`).join('') + `</div>`;
-  h += `<h2>자주 묻는 질문</h2>` + FAQS.map((f, i) =>
-    `<div class="faq" onclick="ui.faqOpen=${ui.faqOpen === i ? -1 : i};render()"><span>${esc(f.q)}</span><span style="color:#9CA3AF">${ui.faqOpen === i ? '⌃' : '⌄'}</span>
-      ${ui.faqOpen === i ? `<div class="ans" style="width:100%">${esc(f.a)}</div>` : ''}</div>`).join('');
-  h += `<h2>1:1 문의하기</h2>
-    <div class="muted">답변을 받을 이메일과 문의 내용을 남겨 주세요.</div>
-    <input id="inqEmail" type="email" placeholder="이메일 주소" style="margin-top:8px">
-    <select id="inqType" style="margin-top:8px"><option>앱 사용 문의</option><option>오류 신고</option><option>기타</option></select>
-    <textarea id="inq" placeholder="문의 내용을 입력해 주세요" style="margin-top:8px"></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:0;min-height:0">${esc(L(n.t, n.te))}<span style="color:#9CA3AF">${ui.noticeOpen === i ? '⌃' : '⌄'}</span></div>
+      ${ui.noticeOpen === i ? `<div class="muted" style="margin-top:6px">${esc(L(n.b, n.be))}</div>` : ''}</div>`).join('') + `</div>`;
+  h += `<h2>${L('자주 묻는 질문', 'FAQ')}</h2>` + FAQS.map((f, i) =>
+    `<div class="faq" onclick="ui.faqOpen=${ui.faqOpen === i ? -1 : i};render()"><span>${esc(L(f.q, f.qe))}</span><span style="color:#9CA3AF">${ui.faqOpen === i ? '⌃' : '⌄'}</span>
+      ${ui.faqOpen === i ? `<div class="ans" style="width:100%">${esc(L(f.a, f.ae))}</div>` : ''}</div>`).join('');
+  h += `<h2>${L('1:1 문의하기', 'Contact us')}</h2>
+    <div class="muted">${L('답변을 받을 이메일과 문의 내용을 남겨 주세요.', 'Leave your email and message so we can reply.')}</div>
+    <input id="inqEmail" type="email" placeholder="${L('이메일 주소', 'Email address')}" style="margin-top:8px">
+    <select id="inqType" style="margin-top:8px"><option>${L('앱 사용 문의', 'App usage')}</option><option>${L('오류 신고', 'Bug report')}</option><option>${L('기타', 'Other')}</option></select>
+    <textarea id="inq" placeholder="${L('문의 내용을 입력해 주세요', 'Write your message')}" style="margin-top:8px"></textarea>
     <div class="err" id="inqErr"></div>
-    <button class="btn" onclick="sendInquiry()">보내기</button>
-    <div class="muted" style="margin-top:8px">접수 ${db.support.length}건 · 프로토타입에서는 이 기기에만 저장되며 실제로 전송되지 않아요.</div>`;
+    <button class="btn" onclick="sendInquiry()">${L('보내기', 'Send')}</button>
+    <div class="muted" style="margin-top:8px">${L(`접수 ${db.support.length}건 · 프로토타입에서는 이 기기에만 저장되며 실제로 전송되지 않아요.`,
+      `${db.support.length} submitted · prototype only: saved on this device and not actually sent.`)}</div>`;
   return h;
 }
 function sendInquiry() {
   const email = ($('inqEmail').value || '').trim();
   const text = ($('inq').value || '').trim();
   const err = $('inqErr');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = '올바른 이메일 주소를 입력해 주세요'; return; }
-  if (!text) { err.textContent = '문의 내용을 입력해 주세요'; return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = L('올바른 이메일 주소를 입력해 주세요', 'Please enter a valid email address'); return; }
+  if (!text) { err.textContent = L('문의 내용을 입력해 주세요', 'Please enter your message'); return; }
   db.support.push({email, type: $('inqType').value, text, date: new Date().toISOString()});
-  save(); toast('문의가 접수되었어요'); render();
+  save(); toast(L('문의가 접수되었어요', 'Your message was received')); render();
 }
 
 /* ---------- 약관 및 정보 ---------- */
 function vTerms() {
-  let h = `<h1>약관 및 정보</h1><h2>약관</h2><div class="list">
-    <div class="block" onclick="showTerms()"><span>서비스 이용약관</span><span style="color:#9CA3AF">›</span></div>
-    <div class="block" onclick="showPolicy()"><b>개인정보 처리방침</b><span style="color:#9CA3AF">›</span></div></div>`;
-  h += `<h2>앱 정보</h2><div class="list"><div><span>앱 버전</span><span class="muted">1.0.3</span></div></div>`;
-  h += `<div class="muted" style="margin-top:8px">최신 버전 확인과 업데이트 안내는 스토어 연동 후 제공됩니다.</div>`;
+  let h = `<h1>${L('약관 및 정보', 'Terms and info')}</h1><h2>${L('약관', 'Terms')}</h2><div class="list">
+    <div class="block" onclick="showTerms()"><span>${L('서비스 이용약관', 'Terms of Service')}</span><span style="color:#9CA3AF">›</span></div>
+    <div class="block" onclick="showPolicy()"><b>${L('개인정보 처리방침', 'Privacy Policy')}</b><span style="color:#9CA3AF">›</span></div></div>`;
+  h += `<h2>${L('앱 정보', 'App info')}</h2><div class="list"><div><span>${L('앱 버전', 'App version')}</span><span class="muted">1.0.3</span></div></div>`;
+  h += `<div class="muted" style="margin-top:8px">${L('최신 버전 확인과 업데이트 안내는 스토어 연동 후 제공됩니다.', 'Update checks will be available after store connection.')}</div>`;
   return h;
 }
 
 /* ---------- 약관 / 방침 (모달) ---------- */
+function legalNote() {
+  return lang() === 'en' ? '<p class="muted">The legal text below is provided in Korean. The Korean version prevails.</p>' : '';
+}
 function showTerms() {
-  openModal(`<div class="eyebrow">서비스 이용약관</div><h1 style="margin-top:0">서비스 이용약관</h1>
-    <div class="policy">${TERMS_SUMMARY.map(([t, b]) => `<h3>${t}</h3><p>${b}</p>`).join('')}
-    <p class="muted">시행일: 출시 전 확정 후 공개 · 전문은 법률 검토 후 게시합니다.</p></div>
-    <button class="btn" onclick="closeModal()">닫기</button>`);
+  openModal(`<div class="eyebrow">${L('서비스 이용약관', 'Terms of Service')}</div><h1 style="margin-top:0">${L('서비스 이용약관', 'Terms of Service')}</h1>
+    <div class="policy">${legalNote()}${TERMS_SUMMARY.map(([t, b]) => `<h3>${t}</h3><p>${b}</p>`).join('')}
+    <p class="muted">${L('시행일: 출시 전 확정 후 공개 · 전문은 법률 검토 후 게시합니다.', 'Effective date: to be announced before launch. The full text will be published after legal review.')}</p></div>
+    <button class="btn" onclick="closeModal()">${L('닫기', 'Close')}</button>`);
 }
 function showPolicy() {
-  openModal(`<div class="eyebrow">개인정보 처리방침</div><h1 style="margin-top:0">개인정보 처리방침</h1>
-    <div class="policy">${POLICY.map(([t, b]) => `<h3>${t}</h3>${b}`).join('')}</div>
-    <div class="muted">베타 테스트용 초안입니다. 출시 전 법률 검토를 거쳐 확정합니다.</div>
-    <button class="btn" onclick="closeModal()">닫기</button>`);
+  openModal(`<div class="eyebrow">${L('개인정보 처리방침', 'Privacy Policy')}</div><h1 style="margin-top:0">${L('개인정보 처리방침', 'Privacy Policy')}</h1>
+    <div class="policy">${legalNote()}${POLICY.map(([t, b]) => `<h3>${t}</h3>${b}`).join('')}</div>
+    <div class="muted">${L('베타 테스트용 초안입니다. 출시 전 법률 검토를 거쳐 확정합니다.', 'Beta draft. It will be finalized after legal review before launch.')}</div>
+    <button class="btn" onclick="closeModal()">${L('닫기', 'Close')}</button>`);
 }
 
 /* ---------- 확인 창 (브라우저 confirm/prompt 대신 앱 안에서 처리) ---------- */
@@ -724,7 +776,7 @@ function askConfirm(msg, okLabel, onOk, danger) {
   pendingOk = onOk;
   openModal(`<div style="font-size:17px;font-weight:700;line-height:1.5">${esc(msg)}</div>
     <button class="btn ${danger ? 'danger' : ''}" onclick="runOk()">${esc(okLabel)}</button>
-    <button class="btn ghost" onclick="closeModal()">돌아가기</button>`);
+    <button class="btn ghost" onclick="closeModal()">${L('돌아가기', 'Go back')}</button>`);
 }
 function runOk() {
   const f = pendingOk;
@@ -736,7 +788,7 @@ function runOk() {
 /* ---------- modal ---------- */
 function openModal(inner) {
   $('modal').innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">
-    <button class="mclose" onclick="closeModal()" aria-label="닫기">×</button>${inner}</div></div>`;
+    <button class="mclose" onclick="closeModal()" aria-label="${L('닫기', 'Close')}">×</button>${inner}</div></div>`;
 }
 function closeModal() { $('modal').innerHTML = ''; }
 document.addEventListener('keydown', e => {

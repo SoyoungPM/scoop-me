@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>scoop me 프로토타입 v2.2</title>
+<title>scoop me 프로토타입 v2.3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#E5E7EB;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#111827}
@@ -61,6 +61,9 @@ textarea{min-height:90px;resize:vertical}
 .switch span:before{content:'';position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s}
 .switch input:checked+span{background:#2F6BFF}
 .switch input:checked+span:before{transform:translateX(20px)}
+.cam-wrap{position:relative}
+.reticle{position:absolute;left:50%;top:50%;width:60%;aspect-ratio:1/1;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2000px rgba(0,0,0,.18);pointer-events:none}
+.swrow{display:flex;gap:8px;flex-wrap:wrap;min-height:44px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -211,6 +214,7 @@ window.addEventListener('popstate', () => {
 function go(t) { ui.tab = t; ui.sub = null; leaveScoop(); ui.full = null; render(); }
 function goSub(s) { ui.tab = 'my'; ui.sub = s; ui.full = null; render(); }
 function leaveScoop() {
+  if (ui.scoop && ui.scoop.timer) clearInterval(ui.scoop.timer);
   if (ui.scoop && ui.scoop.stream) ui.scoop.stream.getTracks().forEach(t => t.stop());
   ui.scoop = null;
 }
@@ -244,6 +248,7 @@ function render() {
   v.scrollTop = moved ? 0 : y;
   if (ui.tab === 'scoop' && ui.scoop && ui.scoop.step === 'record' && !ui.full) drawPicker();
   if (ui.scoop && ui.scoop.stream && $('cam')) $('cam').srcObject = ui.scoop.stream;
+  if (ui.scoop && ui.scoop.step === 'camera' && ui.scoop.stream && $('cam')) startLive();
 }
 
 function vNotFound() {
@@ -394,10 +399,16 @@ function vScoop() {
         <label class="btn ghost">${L('앨범에서 선택', 'Choose from album')}<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>
         <button class="btn link" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
     }
-    return `<div class="eyebrow">${L('촬영', 'Capture')}</div><h1>${L('사진 촬영', 'Take a photo')}</h1>
-      <video id="cam" class="cam" autoplay playsinline muted></video>
-      <button class="btn" onclick="snap()">${L('촬영', 'Capture')}</button>
-      <button class="btn ghost" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
+    return `<div class="eyebrow">${L('자동 스캔', 'Auto scan')}</div><h1>${L('카메라로 색 찾기', 'Find colors with the camera')}</h1>
+      <div class="cam-wrap"><video id="cam" class="cam" autoplay playsinline muted></video><div class="reticle"></div></div>
+      <div class="muted" style="margin-top:6px">${L('가운데 원 안의 색을 자동으로 읽어요. 색을 누르면 담겨요.', 'Colors inside the center circle are read automatically. Tap a color to pick it.')}</div>
+      <div class="muted" style="margin-top:8px">${L('지금 보이는 색', 'Colors in view')}</div>
+      <div id="liveSw" class="swrow"></div>
+      <div class="muted" style="margin-top:8px">${L('담은 색', 'Picked colors')}</div>
+      <div id="pinSw" class="swrow">${(s.picked || []).map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="unpinColor('${h}')"></button>`).join('')}</div>
+      <button class="btn" onclick="pinAll()">${L('지금 보이는 색 모두 담기', 'Add all colors in view')}</button>
+      <button class="btn ghost" onclick="snap()">${L('촬영해서 편집', 'Capture and edit')}</button>
+      <button class="btn link" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
   }
   if (!s || !s.step || s.step === 'pick') {
     return `<div class="eyebrow">${L('스쿱', 'Scoop')}</div><h1>${L('일상의 색 스쿱', 'Scoop everyday color')}</h1>
@@ -421,6 +432,84 @@ function vScoop() {
     <button class="btn" onclick="go('collect')">${L('컬렉션 보기', 'View collection')}</button>
     <button class="btn ghost" onclick="go('home')">${L('홈으로', 'Go home')}</button>
     <button class="btn link" onclick="ui.scoop={step:'pick'};render()">${L('한 번 더 스쿱하기', 'Scoop once more')}</button>`;
+}
+
+/* ---------- 자동 스캔: 카메라 미리보기에서 가운데 원 안의 주요 색을 주기적으로 읽음 ---------- */
+function startLive() {
+  const s = ui.scoop;
+  if (!s || !s.stream) return;
+  clearInterval(s.timer);
+  s.timer = setInterval(sampleLive, 400);
+  sampleLive();
+}
+function sampleLive() {
+  const s = ui.scoop;
+  const v = $('cam');
+  const out = $('liveSw');
+  if (!s || s.step !== 'camera' || !v || !v.videoWidth || !out) return;
+  const W = 64, H = Math.max(1, Math.round(64 * v.videoHeight / v.videoWidth));
+  const c = s.sampleCv || (s.sampleCv = document.createElement('canvas'));
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d', {willReadFrequently: true});
+  ctx.drawImage(v, 0, 0, W, H);
+  const data = ctx.getImageData(0, 0, W, H).data;
+  const cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.3;
+  const pts = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) {
+      const i = (y * W + x) * 4;
+      pts.push([data[i], data[i + 1], data[i + 2]]);
+    }
+  }
+  s.live = dominantColors(pts, 5, 6);
+  out.innerHTML = s.live.map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="pinColor('${h}')"></button>`).join('');
+}
+function rgbHex(c) { return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function sqd(a, b) { return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; }
+/* 간단한 k-means: 픽셀을 k개 덩어리로 묶고, 큰 덩어리 순으로 비슷한 색은 하나로 합침 */
+function dominantColors(pts, k, iter) {
+  if (!pts.length) return [];
+  let cents = [];
+  for (let i = 0; i < k; i++) cents.push(pts[Math.floor((i + 0.5) * pts.length / k)].slice());
+  let counts = new Array(k).fill(0);
+  for (let it = 0; it < iter; it++) {
+    const sums = cents.map(() => [0, 0, 0]);
+    counts = new Array(k).fill(0);
+    for (const p of pts) {
+      let best = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) { const d = sqd(p, cents[j]); if (d < bd) { bd = d; best = j; } }
+      sums[best][0] += p[0]; sums[best][1] += p[1]; sums[best][2] += p[2]; counts[best]++;
+    }
+    cents = cents.map((c, j) => counts[j] ? sums[j].map(s => Math.round(s / counts[j])) : c);
+  }
+  const order = cents.map((c, j) => ({c, n: counts[j]})).filter(o => o.n > 0).sort((a, b) => b.n - a.n);
+  const kept = [];
+  for (const o of order) if (kept.every(k2 => sqd(k2, o.c) > 900)) kept.push(o.c);
+  return kept.map(rgbHex);
+}
+function refreshPins() {
+  const el = $('pinSw');
+  const s = ui.scoop;
+  if (!el || !s) return;
+  el.innerHTML = s.picked.map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="unpinColor('${h}')"></button>`).join('');
+}
+function pinColor(h) {
+  const s = ui.scoop;
+  if (!s) return;
+  if (s.picked.includes(h)) { toast(L('이미 담은 색이에요', 'This color is already picked')); return; }
+  s.picked.push(h); s.dirty = true; refreshPins();
+}
+function unpinColor(h) {
+  const s = ui.scoop;
+  if (!s) return;
+  s.picked = s.picked.filter(x => x !== h);
+  refreshPins();
+}
+function pinAll() {
+  const s = ui.scoop;
+  if (!s || !s.live) return;
+  s.live.forEach(h => { if (!s.picked.includes(h)) s.picked.push(h); });
+  s.dirty = true; refreshPins();
 }
 
 async function openCamera(retry) {
@@ -452,8 +541,9 @@ function snap() {
   c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0);
   const img = c.toDataURL('image/jpeg', 0.92);
+  const carry = ((ui.scoop && ui.scoop.picked) || []).slice();
   leaveScoop();
-  ui.scoop = {step: 'record', img, picked: [], memo: '', dirty: false};
+  ui.scoop = {step: 'record', img, picked: carry, memo: '', dirty: false};
   render();
 }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>scoop me 프로토타입 v2.3</title>
+<title>scoop me 프로토타입 v2.4</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#E5E7EB;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#111827}
@@ -27,7 +27,10 @@ h2{font-size:16px;margin:18px 0 8px}
 .dark-banner{background:#111827;color:#fff}
 .list>div{display:flex;justify-content:space-between;align-items:center;min-height:52px;border-bottom:1px solid #E5E7EB;font-size:15px;cursor:pointer;padding:12px 0}
 .list>div.block{display:block}
-.sw{display:inline-block;width:44px;height:44px;border-radius:10px;border:1px solid rgba(0,0,0,.08);cursor:pointer;position:relative;padding:0}
+.sw{display:inline-block;width:44px;height:44px;border-radius:10px;border:1px solid rgba(0,0,0,.08);cursor:pointer;position:relative;padding:0;flex:none}
+.sw.big{width:72px;height:72px;border-radius:16px}
+.dom{display:flex;align-items:center;gap:14px;min-height:72px;margin-top:10px}
+.dname{font-size:22px;font-weight:800;letter-spacing:.04em}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .thumb{height:130px;border-radius:12px;background-size:cover;background-position:center;background-color:#F3F4F6;cursor:pointer;position:relative}
 .xbtn{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;background:#DC2626;color:#fff;border:0;font-size:20px;line-height:36px;cursor:pointer;text-align:center;padding:0}
@@ -45,7 +48,6 @@ textarea{min-height:90px;resize:vertical}
 .sheet{position:relative;background:#fff;width:100%;border-radius:20px 20px 0 0;padding:20px 20px 28px;display:flex;flex-direction:column;gap:12px;max-height:92%;overflow-y:auto}
 .mclose{position:absolute;top:12px;right:12px;width:36px;height:36px;border:0;background:#F3F4F6;border-radius:50%;font-size:20px;line-height:36px;cursor:pointer;padding:0}
 .sheet img{width:100%;border-radius:12px;max-height:240px;object-fit:contain;background:#F3F4F6}
-.picker{width:100%;max-height:48vh;height:auto;object-fit:contain;border-radius:12px;cursor:crosshair;display:block;background:#F3F4F6}
 .cam{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#111;display:block}
 .faq{border-bottom:1px solid #E5E7EB;padding:16px 0;cursor:pointer;font-size:15px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 .faq .ans{font-size:13px;color:#4B5563;margin-top:8px;line-height:1.6}
@@ -61,9 +63,6 @@ textarea{min-height:90px;resize:vertical}
 .switch span:before{content:'';position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:transform .2s}
 .switch input:checked+span{background:#2F6BFF}
 .switch input:checked+span:before{transform:translateX(20px)}
-.cam-wrap{position:relative}
-.reticle{position:absolute;left:50%;top:50%;width:60%;aspect-ratio:1/1;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2000px rgba(0,0,0,.18);pointer-events:none}
-.swrow{display:flex;gap:8px;flex-wrap:wrap;min-height:44px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -157,7 +156,7 @@ function toast(msg) {
   clearTimeout(window._tt);
   window._tt = setTimeout(() => t.classList.remove('show'), 2400);
 }
-/* 색 개수 = 저장된 모든 팔레트의 색 총합 (화면 전체 공통 정의) */
+/* 색 개수 = 저장된 모든 기록의 색 총합 (화면 전체 공통 정의) */
 function colorCount() { return db.colors.reduce((n, c) => n + c.palette.length, 0); }
 function topHex() {
   const counts = {};
@@ -169,6 +168,75 @@ function topHex() {
 function fmtDate(d) { return new Date(d).toLocaleDateString(dateLocale(), {month: 'numeric', day: 'numeric'}); }
 function fmtFull(d) { return new Date(d).toLocaleDateString(dateLocale()); }
 function shortMemo(m) { return m.length > 10 ? m.slice(0, 10) + '…' : m; }
+
+/* ---------- 색 추출: 화면 전체에서 가장 비중이 큰 색 1개를 자동으로 고름 ---------- */
+function rgbHex(c) { return '#' + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function sqd(a, b) { return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; }
+/* 간단한 k-means로 픽셀을 k개 덩어리로 묶고, 가장 많은 픽셀이 속한 덩어리의 중심색을 반환 */
+function dominantColor(pts) {
+  if (!pts.length) return null;
+  const k = 4, iter = 8;
+  let cents = [];
+  for (let i = 0; i < k; i++) cents.push(pts[Math.floor((i + 0.5) * pts.length / k)].slice());
+  let counts = new Array(k).fill(0);
+  for (let it = 0; it < iter; it++) {
+    const sums = cents.map(() => [0, 0, 0]);
+    counts = new Array(k).fill(0);
+    for (const p of pts) {
+      let best = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) { const d = sqd(p, cents[j]); if (d < bd) { bd = d; best = j; } }
+      sums[best][0] += p[0]; sums[best][1] += p[1]; sums[best][2] += p[2]; counts[best]++;
+    }
+    cents = cents.map((c, j) => counts[j] ? sums[j].map(s => Math.round(s / counts[j])) : c);
+  }
+  let best = 0;
+  for (let j = 1; j < k; j++) if (counts[j] > counts[best]) best = j;
+  return rgbHex(cents[best]);
+}
+/* 영상·캔버스·이미지 한 장을 작게 줄여서 주요 색 1개를 뽑음 */
+function frameDominant(src, sw, sh) {
+  if (!sw || !sh) return null;
+  const W = 64, H = Math.max(1, Math.round(64 * sh / sw));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d', {willReadFrequently: true});
+  ctx.drawImage(src, 0, 0, W, H);
+  const d = ctx.getImageData(0, 0, W, H).data;
+  const pts = [];
+  for (let i = 0; i < d.length; i += 4) pts.push([d[i], d[i + 1], d[i + 2]]);
+  return dominantColor(pts);
+}
+/* HEX를 사람이 읽는 색 이름(RED, BLUE …)으로 바꿈 (색상·명도·채도 기준) */
+function colorName(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d) {
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+    if (h < 0) h += 360;
+  }
+  if (l < 0.16) return 'BLACK';
+  if (l > 0.9 && s < 0.25) return 'WHITE';
+  if (s < 0.12) return 'GRAY';
+  if ((h < 60 || h >= 345) && l < 0.42 && s > 0.3 && s <= 0.76) return 'BROWN';
+  if (l >= 0.75 && (h >= 300 || h < 20)) return 'PINK';
+  if (h < 15 || h >= 345) return 'RED';
+  if (h >= 20 && h < 65 && s >= 0.12 && s < 0.6 && l >= 0.6) return 'BEIGE';
+  if (h < 45) return 'ORANGE';
+  if (h < 70) return 'YELLOW';
+  if (h < 165) return 'GREEN';
+  if (h < 195) return 'TEAL';
+  if (h < 250) return l < 0.33 ? 'NAVY' : 'BLUE';
+  if (h < 290 || (l < 0.35 && h < 345)) return 'PURPLE';
+  return 'PINK';
+}
+function domHTML(hex) {
+  return `<span class="sw big" style="background:${hex}"></span><span class="dname">${colorName(hex)}</span>`;
+}
 
 /* ---------- 라우팅: 화면마다 주소(hash)를 두어 뒤로 가기·새로고침이 동작하게 함 ---------- */
 function routeOf() {
@@ -246,7 +314,6 @@ function render() {
   }
   renderTabs();
   v.scrollTop = moved ? 0 : y;
-  if (ui.tab === 'scoop' && ui.scoop && ui.scoop.step === 'record' && !ui.full) drawPicker();
   if (ui.scoop && ui.scoop.stream && $('cam')) $('cam').srcObject = ui.scoop.stream;
   if (ui.scoop && ui.scoop.step === 'camera' && ui.scoop.stream && $('cam')) startLive();
 }
@@ -261,7 +328,7 @@ function vNotFound() {
 function vOnboarding() {
   return `<div class="eyebrow">${L('시작하기', 'Get started')}</div>
     <div class="illust">${PALETTE_DEMO.map((c, i) => `<div style="background:${c};height:${[120, 170, 90, 200, 140][i]}px"></div>`).join('')}</div>
-    <div class="muted" style="margin-top:8px">${L('예시 팔레트', 'Sample palette')}: ${PALETTE_DEMO.join(' · ')}</div>
+    <div class="muted" style="margin-top:8px">${L('예시 팔레트', 'Sample palette')}: ${PALETTE_DEMO.map(colorName).join(' · ')}</div>
     <h1 style="margin-top:16px">${L('일상의 색을 스쿱하고<br>기록해 보세요', 'Scoop everyday colors<br>and keep a record')}</h1>
     <div class="muted">${L('게스트는 로그인 없이 이 기기에서 스쿱하고 컬렉션을 만들 수 있어요. 로그인하면 계정에 백업돼요.',
       'Guests can scoop and build a collection on this device without signing in. Sign in to back up to your account.')}</div>
@@ -300,7 +367,7 @@ function vHome() {
     const hex = PALETTE_DEMO[new Date().getDate() % PALETTE_DEMO.length];
     h += `<div style="display:flex;gap:12px;align-items:center">
       <div class="sw" style="width:64px;height:64px;background:${hex}"></div>
-      <div class="muted" style="flex:1">${hex} · ${L('강제 없는 영감 카드', 'An optional inspiration card')}<br>
+      <div class="muted" style="flex:1">${colorName(hex)} · ${L('강제 없는 영감 카드', 'An optional inspiration card')}<br>
       <span class="legal" onclick="closeNudgeCard()">${L('닫기', 'Close')}</span></div></div>`;
   }
   if (n === 0) {
@@ -311,12 +378,12 @@ function vHome() {
   const counts = {};
   db.colors.forEach(c => c.palette.forEach(x => counts[x] = (counts[x] || 0) + 1));
   h += `<h2>${L('수집 스펙트럼', 'Color spectrum')} (${colorsLabel(n)})</h2><div style="display:flex;height:120px;border-radius:12px;overflow:hidden">` +
-    Object.keys(counts).map(x => `<div title="${x}" style="flex:${counts[x]};background:${x}"></div>`).join('') + `</div>`;
+    Object.keys(counts).map(x => `<div title="${colorName(x)}" style="flex:${counts[x]};background:${x}"></div>`).join('') + `</div>`;
   h += `<button class="btn" onclick="go('scoop')">${L('스쿱 시작하기', 'Start a scoop')}</button>`;
   h += `<h2>${L('최근 스쿱', 'Recent scoops')}</h2><div class="grid">` + db.colors.slice(-4).reverse().map(c =>
     `<div style="cursor:pointer" onclick="openDetail('${c.id}')">
       <div class="thumb" style="background-image:url(${c.img})"></div>
-      <div class="muted" style="margin-top:4px">${fmtDate(c.date)} · ${colorsLabel(c.palette.length)}${c.memo ? ' · ' + esc(shortMemo(c.memo)) : ''}</div></div>`).join('') + `</div>`;
+      <div class="muted" style="margin-top:4px">${fmtDate(c.date)} · ${c.palette.map(colorName).join(' · ')}${c.memo ? ' · ' + esc(shortMemo(c.memo)) : ''}</div></div>`).join('') + `</div>`;
   return h;
 }
 function closeNudgeCard() { db.homeNudgeClosed = true; save(); render(); }
@@ -336,7 +403,7 @@ function vCollect() {
   h += `<div class="grid">` + db.colors.slice().reverse().map(c =>
     `<div style="cursor:pointer"><div class="thumb" style="background-image:url(${c.img})" onclick="${ui.editColl ? '' : `openDetail('${c.id}')`}">
       ${ui.editColl ? `<button class="xbtn" title="${L('삭제', 'Delete')}" onclick="event.stopPropagation();deleteColor('${c.id}')">×</button>` : ''}</div>
-      <div class="muted" style="margin-top:4px">${c.palette.join(' · ')}${c.bookmark ? ' ★' : ''}</div></div>`).join('') + `</div>`;
+      <div class="muted" style="margin-top:4px">${c.palette.map(colorName).join(' · ')}${c.bookmark ? ' ★' : ''}</div></div>`).join('') + `</div>`;
   return h;
 }
 
@@ -345,8 +412,8 @@ function openDetail(id) {
   if (!c) return;
   openModal(`<div class="eyebrow">${L('팔레트 상세', 'Palette details')}</div>
     <img src="${c.img}" alt="">
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${c.palette.map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="copyHex('${h}')"></button>`).join('')}</div>
-    <div class="muted">${c.palette.join(' · ')}<br>${L('색을 누르면 HEX 코드가 복사돼요.', 'Tap a color to copy its HEX code.')}</div>
+    ${c.palette.map(h => `<div class="dom" onclick="copyHex('${h}')" style="cursor:pointer">${domHTML(h)}</div>`).join('')}
+    <div class="muted">${L('색 이름을 누르면 색 코드가 복사돼요.', 'Tap a color name to copy its color code.')}</div>
     <div class="muted">${c.memo ? esc(c.memo) : L('기록 없음', 'No note')}</div>
     <div class="muted">${fmtFull(c.date)}</div>
     <button class="btn ghost" onclick="toggleBookmark('${c.id}')">${c.bookmark ? L('북마크 해제 ★', 'Remove bookmark ★') : L('북마크하기 ☆', 'Bookmark ☆')}</button>
@@ -362,7 +429,7 @@ function toggleBookmark(id) {
   openDetail(id); // 상세 화면에 머문 채 상태만 바뀌도록 다시 그림
 }
 function copyHex(h) {
-  const done = () => toast(L(`${h} 복사됐어요`, `${h} copied`));
+  const done = () => toast(L(`${colorName(h)} 복사됐어요`, `${colorName(h)} copied`));
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(h).then(done, () => fallbackCopy(h, done));
   } else fallbackCopy(h, done);
@@ -374,7 +441,7 @@ function fallbackCopy(text, done) {
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) {}
   a.remove();
-  ok ? done() : toast(L('복사하지 못했어요. HEX 코드를 직접 선택해 주세요', 'Could not copy. Please select the HEX code manually.'));
+  ok ? done() : toast(L('복사하지 못했어요.', 'Could not copy.'));
 }
 function deleteColor(id) {
   askConfirm(L('이 팔레트를 삭제할까요? 삭제하면 되돌릴 수 없어요.', 'Delete this palette? This cannot be undone.'), L('삭제', 'Delete'), () => {
@@ -383,7 +450,7 @@ function deleteColor(id) {
   }, true);
 }
 
-/* ---------- 스쿱 (촬영 → 색 고르기·기록 → 저장) ---------- */
+/* ---------- 스쿱 (자동 스캔 → 색 확인·기록 → 저장) ---------- */
 function vScoop() {
   const s = ui.scoop;
   if (s && s.step === 'camera') {
@@ -399,32 +466,28 @@ function vScoop() {
         <label class="btn ghost">${L('앨범에서 선택', 'Choose from album')}<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>
         <button class="btn link" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
     }
-    return `<div class="eyebrow">${L('자동 스캔', 'Auto scan')}</div><h1>${L('카메라로 색 찾기', 'Find colors with the camera')}</h1>
-      <div class="cam-wrap"><video id="cam" class="cam" autoplay playsinline muted></video><div class="reticle"></div></div>
-      <div class="muted" style="margin-top:6px">${L('가운데 원 안의 색을 자동으로 읽어요. 색을 누르면 담겨요.', 'Colors inside the center circle are read automatically. Tap a color to pick it.')}</div>
-      <div class="muted" style="margin-top:8px">${L('지금 보이는 색', 'Colors in view')}</div>
-      <div id="liveSw" class="swrow"></div>
-      <div class="muted" style="margin-top:8px">${L('담은 색', 'Picked colors')}</div>
-      <div id="pinSw" class="swrow">${(s.picked || []).map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="unpinColor('${h}')"></button>`).join('')}</div>
-      <button class="btn" onclick="pinAll()">${L('지금 보이는 색 모두 담기', 'Add all colors in view')}</button>
-      <button class="btn ghost" onclick="snap()">${L('촬영해서 편집', 'Capture and edit')}</button>
+    return `<div class="eyebrow">${L('자동 스캔', 'Auto scan')}</div><h1>${L('카메라로 색 찾기', 'Find a color with the camera')}</h1>
+      <video id="cam" class="cam" autoplay playsinline muted></video>
+      <div class="dom" id="liveBox">${s.live ? domHTML(s.live) : `<span class="muted">${L('색을 찾는 중이에요…', 'Finding a color…')}</span>`}</div>
+      <div class="muted">${L('화면에서 가장 많이 보이는 색 1개를 자동으로 찾아요.', 'The single most dominant color in view is found automatically.')}</div>
+      <button class="btn" onclick="snap()">${L('촬영하고 저장하기', 'Capture and save')}</button>
       <button class="btn link" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
   }
   if (!s || !s.step || s.step === 'pick') {
     return `<div class="eyebrow">${L('스쿱', 'Scoop')}</div><h1>${L('일상의 색 스쿱', 'Scoop everyday color')}</h1>
-      <div class="muted">${L('사진을 촬영하거나 앨범에서 골라 주세요.', 'Take a photo or choose one from your album.')}</div>
-      <button class="btn" style="margin-top:20px" onclick="openCamera()">${L('사진 촬영', 'Take a photo')}</button>
+      <div class="muted">${L('카메라로 비추거나 앨범에서 사진을 고르면, 가장 많이 보이는 색 1개를 자동으로 찾아요.',
+        'Point the camera or choose a photo, and the most dominant color is found automatically.')}</div>
+      <button class="btn" style="margin-top:20px" onclick="openCamera()">${L('카메라로 스캔', 'Scan with camera')}</button>
       <label class="btn ghost">${L('앨범에서 선택', 'Choose from album')}<input type="file" accept="image/*" class="hidden" onchange="pickFile(this)"></label>`;
   }
   if (s.step === 'record') {
-    return `<div class="eyebrow">${L('컬러 피킹', 'Color picking')}</div><h1>${L('색 고르기', 'Pick colors')}</h1>
-      <canvas id="picker" class="picker"></canvas>
-      <div class="muted" style="margin-top:6px">${L('이미지를 탭하면 그 지점의 색이 추가됩니다. 칩을 누르면 제거돼요.', 'Tap the image to add the color at that spot. Tap a chip to remove it.')}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${s.picked.map((h, i) =>
-        `<span class="sw" title="${h}" style="background:${h}" onclick="unpick(${i})"></span>`).join('')}</div>
-      <div class="muted">${s.picked.length ? s.picked.join(' · ') : L('선택한 색이 없어요', 'No colors picked yet')}</div>
+    const hex = s.picked[0];
+    return `<div class="eyebrow">${L('색 확인', 'Your color')}</div>
+      <h1>${hex ? colorName(hex) : L('색을 찾지 못했어요', 'No color found')}</h1>
+      ${hex ? `<div class="dom"><span class="sw big" style="background:${hex}"></span></div>` : ''}
+      <div class="muted" style="margin-top:8px">${L('가장 많이 보이는 색을 자동으로 골랐어요.', 'The most dominant color was picked automatically.')}</div>
       <textarea placeholder="${L('오늘의 색은 어땠나요? 메모를 남겨 보세요.', 'How did today’s color feel? Leave a note.')}" oninput="ui.scoop.memo=this.value;ui.scoop.dirty=true">${esc(s.memo)}</textarea>
-      <button class="btn" ${s.picked.length ? '' : 'disabled'} onclick="saveScoop()">${L('컬렉션에 저장', 'Save to collection')}</button>
+      <button class="btn" ${hex ? '' : 'disabled'} onclick="saveScoop()">${L('컬렉션에 저장', 'Save to collection')}</button>
       <button class="btn ghost" onclick="scoopCancel()">${L('취소', 'Cancel')}</button>`;
   }
   return `<div class="eyebrow">${L('저장 완료', 'Saved')}</div><h1>${L('저장했어요', 'Saved')}</h1>
@@ -434,87 +497,28 @@ function vScoop() {
     <button class="btn link" onclick="ui.scoop={step:'pick'};render()">${L('한 번 더 스쿱하기', 'Scoop once more')}</button>`;
 }
 
-/* ---------- 자동 스캔: 카메라 미리보기에서 가운데 원 안의 주요 색을 주기적으로 읽음 ---------- */
+/* 카메라 미리보기에서 주기적으로 주요 색을 다시 읽음 */
 function startLive() {
   const s = ui.scoop;
   if (!s || !s.stream) return;
   clearInterval(s.timer);
-  s.timer = setInterval(sampleLive, 400);
+  s.timer = setInterval(sampleLive, 500);
   sampleLive();
 }
 function sampleLive() {
   const s = ui.scoop;
   const v = $('cam');
-  const out = $('liveSw');
-  if (!s || s.step !== 'camera' || !v || !v.videoWidth || !out) return;
-  const W = 64, H = Math.max(1, Math.round(64 * v.videoHeight / v.videoWidth));
-  const c = s.sampleCv || (s.sampleCv = document.createElement('canvas'));
-  c.width = W; c.height = H;
-  const ctx = c.getContext('2d', {willReadFrequently: true});
-  ctx.drawImage(v, 0, 0, W, H);
-  const data = ctx.getImageData(0, 0, W, H).data;
-  const cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.3;
-  const pts = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) {
-      const i = (y * W + x) * 4;
-      pts.push([data[i], data[i + 1], data[i + 2]]);
-    }
-  }
-  s.live = dominantColors(pts, 5, 6);
-  out.innerHTML = s.live.map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="pinColor('${h}')"></button>`).join('');
-}
-function rgbHex(c) { return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(); }
-function sqd(a, b) { return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; }
-/* 간단한 k-means: 픽셀을 k개 덩어리로 묶고, 큰 덩어리 순으로 비슷한 색은 하나로 합침 */
-function dominantColors(pts, k, iter) {
-  if (!pts.length) return [];
-  let cents = [];
-  for (let i = 0; i < k; i++) cents.push(pts[Math.floor((i + 0.5) * pts.length / k)].slice());
-  let counts = new Array(k).fill(0);
-  for (let it = 0; it < iter; it++) {
-    const sums = cents.map(() => [0, 0, 0]);
-    counts = new Array(k).fill(0);
-    for (const p of pts) {
-      let best = 0, bd = Infinity;
-      for (let j = 0; j < k; j++) { const d = sqd(p, cents[j]); if (d < bd) { bd = d; best = j; } }
-      sums[best][0] += p[0]; sums[best][1] += p[1]; sums[best][2] += p[2]; counts[best]++;
-    }
-    cents = cents.map((c, j) => counts[j] ? sums[j].map(s => Math.round(s / counts[j])) : c);
-  }
-  const order = cents.map((c, j) => ({c, n: counts[j]})).filter(o => o.n > 0).sort((a, b) => b.n - a.n);
-  const kept = [];
-  for (const o of order) if (kept.every(k2 => sqd(k2, o.c) > 900)) kept.push(o.c);
-  return kept.map(rgbHex);
-}
-function refreshPins() {
-  const el = $('pinSw');
-  const s = ui.scoop;
-  if (!el || !s) return;
-  el.innerHTML = s.picked.map(h => `<button class="sw" title="${h}" style="background:${h}" onclick="unpinColor('${h}')"></button>`).join('');
-}
-function pinColor(h) {
-  const s = ui.scoop;
-  if (!s) return;
-  if (s.picked.includes(h)) { toast(L('이미 담은 색이에요', 'This color is already picked')); return; }
-  s.picked.push(h); s.dirty = true; refreshPins();
-}
-function unpinColor(h) {
-  const s = ui.scoop;
-  if (!s) return;
-  s.picked = s.picked.filter(x => x !== h);
-  refreshPins();
-}
-function pinAll() {
-  const s = ui.scoop;
-  if (!s || !s.live) return;
-  s.live.forEach(h => { if (!s.picked.includes(h)) s.picked.push(h); });
-  s.dirty = true; refreshPins();
+  const box = $('liveBox');
+  if (!s || s.step !== 'camera' || !v || !v.videoWidth || !box) return;
+  const hex = frameDominant(v, v.videoWidth, v.videoHeight);
+  if (!hex) return;
+  s.live = hex;
+  box.innerHTML = domHTML(hex);
 }
 
 async function openCamera(retry) {
   leaveScoop();
-  ui.scoop = {step: 'camera', stream: null, denied: false};
+  ui.scoop = {step: 'camera', stream: null, denied: false, live: null};
   render();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     ui.scoop.denied = true; render();
@@ -541,9 +545,9 @@ function snap() {
   c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0);
   const img = c.toDataURL('image/jpeg', 0.92);
-  const carry = ((ui.scoop && ui.scoop.picked) || []).slice();
+  const hex = frameDominant(c, c.width, c.height);
   leaveScoop();
-  ui.scoop = {step: 'record', img, picked: carry, memo: '', dirty: false};
+  ui.scoop = {step: 'record', img, picked: hex ? [hex] : [], memo: '', dirty: false};
   render();
 }
 
@@ -552,38 +556,18 @@ function pickFile(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    leaveScoop();
-    ui.scoop = {step: 'record', img: reader.result, picked: [], memo: '', dirty: false};
-    render();
+    const im = new Image();
+    im.onload = () => {
+      const hex = frameDominant(im, im.width, im.height);
+      leaveScoop();
+      ui.scoop = {step: 'record', img: reader.result, picked: hex ? [hex] : [], memo: '', dirty: false};
+      render();
+    };
+    im.onerror = () => toast(L('이미지를 읽지 못했어요. 다른 사진을 골라 주세요.', 'Could not read the image. Please choose another photo.'));
+    im.src = reader.result;
   };
   reader.readAsDataURL(file);
 }
-
-function drawPicker() {
-  const cv = $('picker');
-  if (!cv || !ui.scoop || !ui.scoop.img) return;
-  const ctx = cv.getContext('2d');
-  const img = new Image();
-  img.onload = () => {
-    const w = Math.min(img.width, 700);
-    cv.width = w;
-    cv.height = Math.round(img.height * (w / img.width));
-    ctx.drawImage(img, 0, 0, cv.width, cv.height);
-    cv.onclick = e => {
-      const r = cv.getBoundingClientRect();
-      const x = Math.min(cv.width - 1, Math.floor((e.clientX - r.left) * cv.width / r.width));
-      const y = Math.min(cv.height - 1, Math.floor((e.clientY - r.top) * cv.height / r.height));
-      const d = ctx.getImageData(x, y, 1, 1).data;
-      const hex = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
-      if (ui.scoop.picked.includes(hex)) { toast(L('이미 추가된 색이에요', 'This color is already added')); return; }
-      ui.scoop.picked.push(hex);
-      ui.scoop.dirty = true;
-      render();
-    };
-  };
-  img.src = ui.scoop.img;
-}
-function unpick(i) { ui.scoop.picked.splice(i, 1); ui.scoop.dirty = true; render(); }
 
 function scoopCancel() {
   const s = ui.scoop;
@@ -615,7 +599,7 @@ async function saveScoop() {
   const s = ui.scoop;
   if (!s || !s.picked.length) return;
   const img = await makeThumb(s.img);
-  db.colors.push({id: Date.now().toString(36), img, palette: s.picked.slice(),
+  db.colors.push({id: Date.now().toString(36), img, palette: s.picked.slice(0, 1),
                   memo: s.memo.trim(), date: new Date().toISOString(), bookmark: false});
   save();
   ui.scoop = {step: 'done'};
@@ -678,7 +662,7 @@ function vMy() {
   }
   const top = topHex();
   h += `<div class="muted" style="margin:14px 0">${L('대표 색상', 'Top color')}: ${top ?
-    `<span class="sw" style="width:16px;height:16px;border-radius:4px;vertical-align:middle;background:${top}"></span> ${top}` : '—'}</div>`;
+    `<span class="sw" style="width:16px;height:16px;border-radius:4px;vertical-align:middle;background:${top}"></span> ${colorName(top)}` : '—'}</div>`;
   h += `<div class="list">${[['mycolors', L('1. 내 색상 자산', '1. My color assets')], ['settings', L('2. 서비스 설정', '2. Settings')], ['support', L('3. 고객지원', '3. Support')], ['terms', L('4. 약관 및 정보', '4. Terms and info')]]
     .map(([k, l]) => `<div onclick="goSub('${k}')">${l}<span style="color:#9CA3AF">›</span></div>`).join('')}</div>`;
   if (m) h += `<button class="btn ghost" style="margin-top:24px" onclick="logout()">${L('로그아웃', 'Log out')}</button>
@@ -703,14 +687,15 @@ function vMyColors() {
   const weekAgo = Date.now() - 7 * 864e5;
   const week = db.colors.filter(c => new Date(c.date).getTime() > weekAgo).length;
   const bm = db.colors.filter(c => c.bookmark).length;
+  const top = topHex();
   let h = `<h1>${L('내 색상 자산', 'My color assets')}</h1>
-    <div class="muted">${L(`수집한 색 ${colorCount()}개 · 이번 주 스쿱 ${week}팔레트 · 북마크 ${bm}팔레트 · 대표 색 ${topHex() || '—'}`,
-      `${colorsLabel(colorCount())} · ${week} palettes this week · ${bm} bookmarked · top color ${topHex() || '—'}`)}</div>`;
+    <div class="muted">${L(`수집한 색 ${colorCount()}개 · 이번 주 스쿱 ${week}팔레트 · 북마크 ${bm}팔레트 · 대표 색 ${top ? colorName(top) : '—'}`,
+      `${colorsLabel(colorCount())} · ${week} palettes this week · ${bm} bookmarked · top color ${top ? colorName(top) : '—'}`)}</div>`;
   if (!db.colors.length) return h + `<div class="muted" style="margin:16px 0">${L('수집한 색이 없어요. 첫 스쿱으로 시작해 보세요.', 'No colors yet. Start with your first scoop.')}</div>
     <button class="btn" onclick="go('scoop')">${L('첫 스쿱하기', 'Start your first scoop')}</button>`;
   h += `<h2>${L('수집한 모든 색', 'All collected colors')}</h2><div style="display:flex;gap:8px;flex-wrap:wrap">` +
     db.colors.slice().reverse().flatMap(c => c.palette.map(x =>
-      `<button class="sw" title="${x}" style="background:${x}" onclick="openDetail('${c.id}')"></button>`)).join('') + `</div>`;
+      `<button class="sw" title="${colorName(x)}" style="background:${x}" onclick="openDetail('${c.id}')"></button>`)).join('') + `</div>`;
   h += `<div class="muted" style="margin-top:12px">${L('팔레트를 지우려면 컬렉션 탭에서 편집을 눌러 주세요.', 'To delete palettes, tap Edit on the Collection tab.')}</div>`;
   return h;
 }

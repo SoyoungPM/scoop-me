@@ -32,6 +32,8 @@ h2{font-size:16px;margin:18px 0 8px}
 .dom{display:flex;align-items:center;gap:14px;min-height:72px;margin-top:10px}
 .dname{font-size:22px;font-weight:800;letter-spacing:.04em}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ccard.locked .fill{opacity:.06}
+.lock{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;background:#F9F5F4;color:#685D59;border-radius:8px;padding:3px 8px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .thumb{height:130px;border-radius:12px;background-size:cover;background-position:center;background-color:#F9F5F4;cursor:pointer;position:relative}
 input,textarea,select{width:100%;font:inherit;font-size:16px;border:1px solid #D1C7C3;border-radius:12px;padding:12px;margin-top:6px;background:#fff}
@@ -124,7 +126,9 @@ const FW = 300, FH = 400;
 const BUCKETS = ['Red', 'Orange', 'Yellow', 'Green', 'SkyBlue', 'Blue', 'Purple', 'Pink', 'Black', 'Gray', 'White', 'Gold', 'Silver'];
 const BUCKET_HEX = {Red: '#E5484D', Orange: '#FF7F50', Yellow: '#F5C518', Green: '#297C60', SkyBlue: '#7EC8E3', Blue: '#2066D2', Purple: '#7B4FB5', Pink: '#F4A6C0', Black: '#1C1C1C', Gray: '#8A8A8A', White: '#F7F7F4', Gold: '#C9A227', Silver: '#C0C0C0'};
 /* 누적 수집 개수 기준: REQ[n] = Lv.n에 필요한 누적 장수 (Lv.10 = 302장, 13색 마스터 시 3,926장 근사) */
+const LOCKED = ['Purple', 'Pink', 'Black', 'Gray', 'White', 'Gold', 'Silver'];
 const REQ = [0, 1, 4, 9, 17, 32, 57, 97, 157, 242, 302];
+function isLocked(b) { return LOCKED.includes(b) && !db.paid; }
 const TIER_KO = ['없음', '브론즈', '실버', '골드', '플래티넘'];
 const TIER_EN = ['None', 'Bronze', 'Silver', 'Gold', 'Platinum'];
 const SUPPORT_REASONS = ['앱을 더 이상 사용하지 않아요', '원하는 기능이 없어요', '불편한 점이 많아요', '기타'];
@@ -170,7 +174,7 @@ function freshLife() {
 }
 function defaultDb() {
   return {user: null, started: false, consent: null, colors: [], accountColors: [], accountLife: null, life: freshLife(),
-          lastNick: null, support: [], pushAsked: false,
+          lastNick: null, support: [], pushAsked: false, paid: false,
           settings: {daily: true, marketing: false, push: false, lang: 'system'}};
 }
 function load() {
@@ -644,15 +648,30 @@ function vCollect() {
     const p = progressOf(life);
     const off = life === 0;
     const sub = p.L >= 10 ? L('최고 레벨', 'Max level') : L(`다음 레벨까지 ${p.need}장`, `${p.need} more to next level`);
-    return `<div class="ccard ${off ? 'off' : ''}" onclick="openColl('${b}')">
+    const locked = isLocked(b);
+    return `<div class="ccard ${off ? 'off' : ''} ${locked ? 'locked' : ''}" onclick="${locked ? `openPaywall('${b}')` : `openColl('${b}')`}">
       <div class="fill" style="height:${Math.round(p.pct * 100)}%;background:${BUCKET_HEX[b]}"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:800;font-size:15px">${bname(b)}</span><span class="lv">Lv.${p.L}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:800;font-size:15px">${bname(b)}</span>${locked ? `<span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>${L('유료', 'Paid')}</span>` : `<span class="lv">Lv.${p.L}</span>`}</div>
       <div><div class="muted" style="font-size:12px">${colorsLabel(cur)}</div><div class="muted" style="font-size:11px">${off ? `<span class="chip" onclick="event.stopPropagation();chipScan()">${L('칩 스캔 추가', 'Add chip scan')}</span>` : sub}</div></div>
     </div>`;
   }).join('') + `</div>`;
   return h;
 }
 function chipScan() { toast(L('칩 스캔은 디자인 단계라 기능은 준비 중이에요.', 'Chip scan is in design. The feature is coming soon.')); }
+/* 유료 컬렉션 결제창 (토스페이먼츠 연동 전 자리표시) */
+function openPaywall(b) {
+  openModal(`<div class="eyebrow">${L('유료 컬렉션', 'Paid collection')}</div>
+    <h1 style="margin-top:0">${bname(b)} ${L('컬렉션', 'collection')}</h1>
+    <div style="display:flex;align-items:center;gap:14px"><span class="sw big" style="background:${BUCKET_HEX[b]}"></span>
+      <div class="muted">${L('유료 컬렉션을 열면 Purple 이후 색상의 컬렉션과 레벨 기록을 모두 볼 수 있어요.', 'Unlock Purple and later color collections to view and level up all of them.')}</div></div>
+    <div class="banner" style="margin-top:12px">${L('가격: 미정 (출시 전 확정)', 'Price: TBD (set before launch)')}</div>
+    <button class="btn" onclick="startPayment('${b}')">${L('결제하기', 'Pay')}</button>
+    <button class="btn ghost" onclick="closeModal()">${L('나중에 하기', 'Maybe later')}</button>`);
+}
+/* 토스 결제 연동 전까지는 결제 완료로 처리하지 않음. 연동 후 승인 결과로만 db.paid를 true로 바꿉니다. */
+function startPayment(b) {
+  toast(L('결제 연동 전이라 아직 결제되지 않아요.', 'Payment is not connected yet, so nothing was charged.'));
+}
 function openColl(b) { ui.coll = b; ui.selMode = false; ui.selIds = []; render(); }
 function vCollDetail(b) {
   const items = db.colors.filter(c => c.bucket === b).slice().reverse();

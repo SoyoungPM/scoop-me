@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>scoop me 프로토타입 v3</title>
+<title>scoop me 프로토타입 v2.8</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#E8E2E0;font-family:Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#271E1B}
@@ -106,10 +106,31 @@ textarea{min-height:90px;resize:vertical}
 .tier{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #E8E2E0}
 .consent-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #E8E2E0;font-size:15px}
 .consent-row input{width:20px;height:20px;margin:0}
+@keyframes scoopPop{0%{transform:scale(.6);opacity:.5}50%{transform:scale(1);opacity:1}100%{transform:scale(.6);opacity:.5}}
 </style>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 </head>
 <body>
+<div id="splash" style="position:fixed;inset:0;z-index:999;background:#FFFBF7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .3s">
+  <div style="width:56px;height:56px;border-radius:50%;background:#FF7F50;animation:scoopPop 1.2s ease-in-out infinite"></div>
+  <div style="font-weight:800;font-size:22px;color:#271E1B">scoop me</div>
+</div>
+<script>
+/* 3.1 스플래시: 최소 1.2초 표시, 로딩이 더 길면 로딩 완료까지 연장. 건너뛰기 없음 */
+(function () {
+  var t0 = Date.now(), MIN = 1200;
+  function hide() {
+    var wait = Math.max(0, MIN - (Date.now() - t0));
+    setTimeout(function () {
+      var el = document.getElementById('splash');
+      if (!el) return;
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 300);
+    }, wait);
+  }
+  if (document.readyState === 'complete') hide(); else window.addEventListener('load', hide);
+})();
+</script>
 <div id="phone">
   <div id="view"></div>
   <nav class="tabs" id="tabs"></nav>
@@ -389,9 +410,13 @@ async function registerScoop() {
   if (!s || !s.palette || !s.palette.length) return;
   const img = await makeThumb(s.img);
   const before = badgeSnapshot();
-  const bucket = bucketOf(s.palette[0].hex);
+  const pick = s.palette[s.sel || 0] || s.palette[0];
+  const bucket = bucketOf(pick.hex);
+  const missionHit = bucket === missionBucket() && !missionDone();
   db.colors.push({id: Date.now().toString(36), img, bucket,
-                  palette: [{hex: s.palette[0].hex, share: 1}],
+                  palette: [{hex: pick.hex, share: pick.share}],
+                  candidates: s.palette.map(p => ({hex: p.hex, share: p.share})),
+                  mission: bucket === missionBucket(),
                   title: '', memo: '', date: new Date().toISOString(), bookmark: false});
   db.life.perColor[bucket]++;
   db.life.scoops++;
@@ -410,6 +435,7 @@ async function registerScoop() {
   openModal(`<div class="eyebrow">${L('저장 완료', 'Saved')}</div>
     <h1 style="margin-top:0">${L('컬렉션에 등록했어요', 'Added to your collection')}</h1>
     <div class="muted">${bname(bucket)} · ${colorsLabel(db.colors.filter(c => c.bucket === bucket).length)}</div>
+    ${missionHit ? `<div class="banner" style="margin-top:12px">${L('오늘의 미션 완료!', "Today's mission complete!")}</div>` : ''}
     <button class="btn" onclick="afterSave()">${L('확인', 'OK')}</button>`);
 }
 function afterSave() {
@@ -598,7 +624,24 @@ function vWithdrawn() {
 }
 
 /* ---------- 홈 (Figma v.0.0.2) ---------- */
-function recBucket() { return BUCKETS[(new Date().getDate() * 7) % BUCKETS.length]; }
+/* 3.9 오늘의 미션: 날짜 문자열 해시로 매일 1종을 정함. 같은 날 모든 유저에게 같은 색 */
+function recBucket() { return missionBucket(); }
+function missionBucket(d = new Date()) {
+  let h = 0;
+  for (const ch of dayKey(d)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return BUCKETS[h % BUCKETS.length];
+}
+/* 오늘 날짜에 미션 색을 새로 등록했는지 (이미 보유한 색이어도 오늘 등록해야 완료) */
+function missionDone() {
+  const today = dayKey(new Date());
+  return db.colors.some(c => c.bucket === missionBucket() && dayKey(new Date(c.date)) === today);
+}
+/* 3.3 연속 기록 안내: 오늘 아직 등록이 없으면 등록 시 이어지는 일수 */
+function streakHint() {
+  const life = db.life, today = dayKey(new Date()), yest = dayKey(new Date(Date.now() - 864e5));
+  if (life.lastDay === today) return {days: life.streak, pending: false};
+  return {days: life.lastDay === yest ? life.streak + 1 : 1, pending: true};
+}
 function vHome() {
   const n = db.colors.length;
   const last = db.colors[n - 1];
@@ -611,6 +654,24 @@ function vHome() {
     <div class="hero" style="background:${BUCKET_HEX[recBucket()]};color:${heroInk(recBucket())}"><div><div class="hero-l">${L('오늘 찍어볼 색 추천', 'Recommended color for today')}</div>
       <div class="hero-v">${bname(recBucket())}</div></div>
       <button class="hero-btn" onclick="go('scoop')" aria-label="${L('스쿱', 'Scoop')}">📷</button></div>`;
+  const mb = missionBucket(), mDone = missionDone();
+  h = `<div class="eyebrow">${L('홈', 'Home')}</div><h1 style="margin-bottom:0">${greet}</h1>
+    <div class="muted">${L('오늘의 미션을 찾아 스쿱해 보세요.', 'Find today\'s mission color and scoop it.')}</div>
+    <div class="hero" style="background:${BUCKET_HEX[mb]};color:${heroInk(mb)};cursor:pointer" onclick="go('scoop')">
+      <div><div class="hero-l">${L('오늘의 미션', 'Today\'s mission')}${mDone ? ` · ${L('완료 ✓', 'Done ✓')}` : ''}</div>
+      <div class="hero-v">${bname(mb)}</div></div>
+      <button class="hero-btn" aria-label="${L('스쿱', 'Scoop')}">📷</button></div>`;
+  const sh = streakHint();
+  const doneList = BUCKETS.filter(b => db.life.perColor[b] > 0);
+  h += `<div class="ccard" style="min-height:0;flex-direction:row;justify-content:space-between;align-items:center;margin-top:12px;cursor:default">
+      <div><div class="muted" style="font-size:12px">${L('연속 기록', 'Streak')}</div>
+      <div class="dname" style="font-size:22px">${sh.pending ? (db.life.lastDay ? L(`오늘 등록하면 ${sh.days}일째`, `Scoop today for day ${sh.days}`) : L('오늘 첫 등록으로 시작해요', 'Start today with your first scoop')) : L(`${sh.days}일 연속`, `${sh.days}-day streak`)}</div></div>
+      <div class="muted" style="font-size:12px;text-align:right">${L('최고', 'Best')} ${db.life.streakMax || 0}${L('일', ' days')}</div></div>
+    <div class="muted" style="margin-top:14px">${L('도감 진행', 'Collection')} · ${doneList.length}/13</div>
+    <div class="prog"><div style="width:${Math.round(doneList.length / 13 * 100)}%"></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">` + BUCKETS.map(b =>
+      `<span class="chip" onclick="openColl('${b}')" style="cursor:pointer;${db.life.perColor[b] > 0 ? `background:${BUCKET_HEX[b]};color:${heroInk(b)}` : 'opacity:.5'}">${bname(b)}${db.life.perColor[b] > 0 ? '' : ' · ' + L('미수집', 'none')}</span>`
+    ).join('') + `</div>`;
   if (n === 0) {
     return h + `<div class="muted" style="margin:24px 0">${L('아직 스쿱한 색이 없어요. 첫 색을 스쿱해 볼까요?', 'No colors yet. Shall we scoop your first one?')}</div>
       <button class="btn" onclick="go('scoop')">${L('첫 스쿱하기', 'Start your first scoop')}</button>`;
@@ -642,7 +703,12 @@ function vCollect() {
   if (ui.coll) return vCollDetail(ui.coll);
   let h = `<div class="eyebrow">${L('컬렉션', 'Collections')}</div><h1 style="margin-bottom:4px">${L('컬렉션', 'Collections')}</h1>
     <div class="muted" style="margin-bottom:12px">${L('색을 누르면 그 색의 사진을 볼 수 있어요.', 'Tap a color to see its photos.')}</div>
-    <div class="grid">`;
+    <input id="collQ" type="search" placeholder="${L('색 이름 검색 (예: Blue)', 'Search color name (e.g. Blue)')}" oninput="collFilter(this.value)" style="width:100%;margin-bottom:12px;padding:10px 12px;border:1px solid #E8E2E0;border-radius:12px;font-size:14px">`;
+  if (db.colors.length === 0) {
+    h += `<div class="muted" style="margin-bottom:12px">${L('아직 수집한 색이 없어요.', 'No colors collected yet.')}</div>
+      <button class="btn" onclick="go('scoop')" style="margin-bottom:12px">${L('첫 스쿱하기', 'Start your first scoop')}</button>`;
+  }
+  h += `<div class="grid" id="collGrid">`;
   h += BUCKETS.map(b => {
     const life = db.life.perColor[b];
     const cur = db.colors.filter(c => c.bucket === b).length;
@@ -650,13 +716,26 @@ function vCollect() {
     const off = life === 0;
     const sub = p.L >= 10 ? L('최고 레벨', 'Max level') : L(`다음 레벨까지 ${p.need}장`, `${p.need} more to next level`);
     const locked = isLocked(b);
-    return `<div class="ccard ${off ? 'off' : ''} ${locked ? 'locked' : ''}" onclick="${locked ? `openPaywall('${b}')` : `openColl('${b}')`}">
+    return `<div class="ccard ${off ? 'off' : ''} ${locked ? 'locked' : ''}" data-n="${bname(b).toLowerCase()}" onclick="${locked ? `openPaywall('${b}')` : `openColl('${b}')`}">
       <div class="fill" style="height:${Math.round(p.pct * 100)}%;background:${BUCKET_HEX[b]}"></div>
       <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:800;font-size:15px">${bname(b)}</span>${locked ? `<span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>${L('유료', 'Paid')}</span>` : `<span class="lv">Lv.${p.L}</span>`}</div>
       <div><div class="muted" style="font-size:12px">${colorsLabel(cur)}</div><div class="muted" style="font-size:11px">${off ? `<span class="chip" onclick="event.stopPropagation();chipScan()">${L('칩 스캔 추가', 'Add chip scan')}</span>` : sub}</div></div>
     </div>`;
-  }).join('') + `</div>`;
+  }).join('') + `</div>
+    <div id="collEmpty" class="muted" style="display:none;margin-top:16px;text-align:center">${L('검색 결과가 없어요.', 'No matching colors.')}
+      <div style="margin-top:12px"><button class="btn" onclick="go('scoop')">${L('스쿱 시작하기', 'Start a scoop')}</button></div></div>`;
   return h;
+}
+function collFilter(q) {
+  const term = q.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll('#collGrid .ccard').forEach(el => {
+    const ok = !term || el.dataset.n.includes(term);
+    el.style.display = ok ? '' : 'none';
+    if (ok) shown++;
+  });
+  const e = $('collEmpty');
+  if (e) e.style.display = shown ? 'none' : '';
 }
 function chipScan() { toast(L('칩 스캔은 디자인 단계라 기능은 준비 중이에요.', 'Chip scan is in design. The feature is coming soon.')); }
 /* 유료 컬렉션 결제창 (토스페이먼츠 연동 전 자리표시) */
@@ -973,11 +1052,16 @@ function vResult(s) {
     <div class="dark-top"><button class="xbtn-d" onclick="ui.scoop={step:'frame'};render()" aria-label="${L('뒤로', 'Back')}">‹</button><button class="xbtn-d" onclick="scoopCancel()" aria-label="${L('닫기', 'Close')}">✕</button></div>
     <div class="fr-wrap"><img src="${s.img}" alt="" style="width:100%;max-height:44vh;object-fit:contain;border-radius:16px;background:#0F0C0B"></div>
     <div class="result-sheet">
-      <div class="muted">${L('대표 색상 3종', 'Top 3 colors')}</div>
-      ${s.palette.map(p => `<div class="chip-row"><span class="sw" style="background:${p.hex}"></span>
-        <div style="flex:1"><div class="dname" style="font-size:18px">${bucketName(p.hex)}</div></div>
-        <div class="dname" style="font-size:18px">${pct(p.share)}%</div></div>`).join('')}
-      <div class="muted" style="font-size:12px">${L('등록하면 가장 비중이 큰 색 1개로 저장돼요.', 'Only the most dominant color is saved.')}</div>
+      <div class="muted">${L(`대표 색상 후보 ${s.palette.length}종`, `${s.palette.length} candidate colors`)}</div>
+      ${s.palette.map((p, i) => {
+        const sel = (s.sel || 0) === i, b = bucketOf(p.hex);
+        const tags = [b === missionBucket() ? L('오늘의 미션', "Today's mission") : '', db.life.perColor[b] > 0 ? L('이미 수집', 'Collected') : ''].filter(Boolean).join(' · ');
+        return `<div class="chip-row" onclick="ui.scoop.sel=${i};render()" style="cursor:pointer;border:2px solid ${sel ? '#FF7F50' : 'transparent'};border-radius:12px;padding:6px">
+        <span class="sw" style="background:${p.hex}"></span>
+        <div style="flex:1"><div class="dname" style="font-size:18px">${bucketName(p.hex)}</div>${tags ? `<div class="muted" style="font-size:12px">${tags}</div>` : ''}</div>
+        <div class="dname" style="font-size:18px">${pct(p.share)}%</div></div>`;
+      }).join('')}
+      <div class="muted" style="font-size:12px">${L('후보 중 저장할 색 1종을 골라 주세요. 기본은 1위입니다.', 'Pick one color to save. The top candidate is selected by default.')}</div>
     </div>
     <button class="btn" onclick="registerScoop()">${L('등록하기', 'Register')}</button>
     <div class="row">
@@ -1093,6 +1177,7 @@ function finishEdit() {
     (x, y, W, H) => s.mask[Math.floor(y * s.MH / H) * s.MW + Math.floor(x * s.MW / W)] === 1);
   if (!palette.length) { toast(L('영역이 비어 있어요. 사진 영역을 남겨 주세요.', 'The area is empty. Keep part of the photo.')); return; }
   s.palette = palette;
+  s.sel = 0;
   s.img = cutoutURL(s);
   s.step = 'result';
   render();

@@ -671,8 +671,14 @@ function openPaywall(b) {
 }
 /* 토스 결제 연동 전까지는 결제 완료로 처리하지 않음. 연동 후 승인 결과로만 db.paid를 true로 바꿉니다. */
 /* 토스페이먼츠 결제창. 클라이언트 키는 공개 값(test_ck_...)만 넣고, 시크릿 키는 api/toss/confirm.js(서버)에서만 씁니다. */
-const TOSS_CLIENT_KEY = 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm';
+const TOSS_CLIENT_KEY = 'test_ck_c19EVxR8Gf333k4tE8md4pPK90ourOUGrw';
 const PAID_PRICE_KRW = 3900; /* 임시 가격. 출시 전 확정 */
+function getCustomerKey() {
+  /* 토스 customerKey: 영문·숫자·-_=.@ 만 허용, 2~50자. 닉네임(한글 포함) 대신 기기별 고정 ID 사용 */
+  let k = localStorage.getItem('scoopme_customer_key');
+  if (!k) { k = 'scoopme-' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('scoopme_customer_key', k); }
+  return k;
+}
 function startPayment(b) {
   if (!window.TossPayments || TOSS_CLIENT_KEY.startsWith('test_ck_REPLACE')) {
     toast(L('결제 키가 아직 설정되지 않았어요.', 'Payment key is not set yet.'));
@@ -681,7 +687,7 @@ function startPayment(b) {
   const orderId = 'SCOOP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
   sessionStorage.setItem('scoopme_order', JSON.stringify({ orderId, bucket: b, amount: PAID_PRICE_KRW }));
   const tp = window.TossPayments(TOSS_CLIENT_KEY);
-  tp.payment({ customerKey: 'ANONYMOUS_' + (db.lastNick || 'guest') }).requestPayment({
+  tp.payment({ customerKey: getCustomerKey() }).requestPayment({
     method: 'CARD',
     amount: { currency: 'KRW', value: PAID_PRICE_KRW },
     orderId,

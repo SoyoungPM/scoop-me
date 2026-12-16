@@ -166,9 +166,13 @@ textarea{min-height:90px;resize:vertical}
 .tools{display:flex;gap:8px}
 .tool{flex:1;border:0;border-radius:999px;padding:10px;background:#3A302D;color:#FFFBF7;font:inherit;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .tool.on{background:#E5484D}
-.brush{flex:0 0 150px;display:flex;align-items:center;gap:6px;color:#FFFBF7;font-size:12px}
-.brush span{white-space:nowrap}
-.brush input{flex:1;min-width:0;margin:0}
+.tools .tool{height:40px;padding:0 8px;white-space:nowrap;min-width:0}
+.tools .tool svg{flex:0 0 auto}
+.bdots{flex:0 0 auto;height:40px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 14px;border-radius:999px;background:#3A302D}
+.bdot{border:0;padding:0;border-radius:50%;background:#8A7F7A;cursor:pointer;flex:0 0 auto}
+.bdot.on{background:#FFFBF7}
+.ptoggle{border:0;height:40px;padding:0 14px;border-radius:999px;background:#3A302D;color:#FFFBF7;font:inherit;font-size:13px;cursor:pointer}
+.ptoggle.on{background:#E5484D}
 .sheet-actions{display:flex;gap:10px;align-items:center}
 .circ{width:48px;height:48px;border-radius:50%;border:0;background:#3A302D;color:#FFFBF7;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0}
 .circ.on{background:#E5484D}
@@ -1232,18 +1236,19 @@ function tilesHTML(s) {
   return s.palette.map((p, i) => `<div class="ctile ${(s.sel || 0) === i ? 'sel' : ''}" onclick="ui.scoop.sel=${i};render()">
       <span class="cdot" style="background:${p.hex}"></span><span>${bucketName(p.hex)} ${pct(p.share)}%</span></div>`).join('');
 }
-function sheetHTML(s, editing) {
+function sheetHTML(s, editing, actions = '') {
   const tiles = tilesHTML(s);
   const tools = editing ? `<div class="tools">
       <button class="tool ${s.mtool === 'erase' ? '' : 'on'}" onclick="setTool('pencil')">${ICON_PEN}${L('채우기', 'Fill')}</button>
       <button class="tool ${s.mtool === 'erase' ? 'on' : ''}" onclick="setTool('erase')">${ICON_ERASE}${L('지우기', 'Erase')}</button>
-      <label class="brush"><span>${L('붓', 'Brush')}</span><input type="range" min="6" max="40" step="1" value="${s.brush || 14}" oninput="setBrush(this.value)" aria-label="${L('붓 크기', 'Brush size')}"></label></div>` : '';
+      <div class="bdots" role="radiogroup" aria-label="${L('붓 크기', 'Brush size')}">${BRUSHES.map(b => `<button class="bdot ${(s.brush || 14) === b.r ? 'on' : ''}" style="width:${b.d}px;height:${b.d}px" onclick="setBrush(${b.r})" aria-label="${L('붓 크기 ' + b.k, 'Brush ' + b.k)}" role="radio" aria-checked="${(s.brush || 14) === b.r}"></button>`).join('')}</div></div>` : '';
   return `<div class="result-sheet">
     <div class="grab"></div>
     <div class="muted" style="font-size:12px">${L('대표 색상', 'Main colors')}</div>
     <div class="ctiles" id="ctiles">${tiles}</div>
     ${tools}
     <div class="muted" style="text-align:center;font-size:12px">${editing ? L('칠하거나 지워서 색을 다듬을 수 있어요.', 'Paint or erase to refine the colors.') : L('다시 찍거나 수정할 수 있어요.', 'You can retake or edit it.')}</div>
+    ${actions}
   </div>`;
 }
 
@@ -1252,12 +1257,11 @@ function vResult(s) {
   return `<div class="dark-page">
     <div class="dark-top"><button class="xbtn-d" onclick="ui.scoop={step:'frame'};render()" aria-label="${L('뒤로', 'Back')}">‹</button><button class="xbtn-d" onclick="scoopCancel()" aria-label="${L('닫기', 'Close')}">✕</button></div>
     <div class="fr-wrap"><div class="res-img hl"><img src="${s.img}" alt=""></div></div>
-    ${sheetHTML(s, false)}
-    <div class="sheet-actions">
+    ${sheetHTML(s, false, `<div class="sheet-actions">
       <button class="circ" onclick="openCamera()" aria-label="${L('다시 찍기', 'Retake')}">${ICON_RETAKE}</button>
-      <button class="circ" onclick="ui.scoop.step='edit';render()" aria-label="${L('수정하기', 'Edit')}">${ICON_PEN}</button>
+      <button class="circ" onclick="enterEdit()" aria-label="${L('수정하기', 'Edit')}">${ICON_PEN}</button>
       <button class="btn reg" onclick="registerScoop()">${L('등록하기', 'Register')}</button>
-    </div>
+    </div>`)}
     <div style="text-align:center"><span class="link" onclick="ui.scoop={step:'frame'};render()">${L('다시 고르기', 'Choose again')}</span></div>
   </div>`;
 }
@@ -1266,15 +1270,14 @@ function vResult(s) {
 function vMaskEdit() {
   const s = ui.scoop;
   return `<div class="dark-page">
-    <div class="dark-top"><button class="xbtn-d" onclick="ui.scoop.step='result';render()" aria-label="${L('뒤로', 'Back')}">‹</button><button class="xbtn-d" onclick="scoopCancel()" aria-label="${L('닫기', 'Close')}">✕</button></div>
+    <div class="dark-top"><button class="xbtn-d" onclick="cancelEdit()" aria-label="${L('뒤로', 'Back')}">‹</button><button class="xbtn-d" onclick="scoopCancel()" aria-label="${L('닫기', 'Close')}">✕</button></div>
     <div class="undo-row"><button class="xbtn-d" onclick="undoMask()" aria-label="${L('실행 취소', 'Undo')}">↩</button><button class="xbtn-d" onclick="redoMask()" aria-label="${L('다시 실행', 'Redo')}">↪</button></div>
     <div class="fr-wrap"><div class="res-img"><canvas id="mCanvas"></canvas></div></div>
-    ${sheetHTML(s, true)}
-    <div class="sheet-actions">
+    ${sheetHTML(s, true, `<div class="sheet-actions">
       <button class="circ" onclick="openCamera()" aria-label="${L('다시 찍기', 'Retake')}">${ICON_RETAKE}</button>
       <button class="circ on" id="doneBtn" onclick="finishEdit()" ${s.palette && s.palette.length ? '' : 'disabled'} aria-label="${L('편집 완료', 'Done editing')}">${ICON_PEN}</button>
       <button class="btn reg" id="regBtn" ${s.palette && s.palette.length ? '' : 'disabled'} onclick="finishEdit();if(ui.scoop&&ui.scoop.step==='result')registerScoop()">${L('등록하기', 'Register')}</button>
-    </div>
+    </div>`)}
   </div>`;
 }
 function undoMask() {
@@ -1345,17 +1348,43 @@ function scoopCancel() {
   go('home');
 }
 /* FUNC-002-04: 지우개·연필로 영역을 다듬고, 남은 픽셀로 대표 색을 다시 계산 */
+/* 편집 진입: 자동 누끼를 버리고 사진 전체가 선택된 원본 상태에서 시작. 뒤로 가면 이전 결과로 복원 */
+function enterEdit() {
+  const s = ui.scoop;
+  s.saved = {mask: s.mask, palette: s.palette, sel: s.sel, img: s.img};
+  s.mask = new Uint8Array(s.MW * s.MH).fill(1);
+  s.palette = analyzeSource(s.cropEl, s.cropEl.width, s.cropEl.height, () => true);
+  s.sel = 0; s.hist = []; s.redo = []; s.showMask = false;
+  s.step = 'edit';
+  render();
+}
+function cancelEdit() {
+  const s = ui.scoop;
+  if (s.saved) { Object.assign(s, s.saved); s.saved = null; }
+  s.step = 'result';
+  render();
+}
 function setTool(t) { ui.scoop.mtool = t; render(); }
-function setBrush(v) { ui.scoop.brush = +v; }
+const BRUSHES = [{k: 'S', r: 6, d: 8}, {k: 'M', r: 14, d: 14}, {k: 'L', r: 24, d: 20}];
+function setBrush(v) { ui.scoop.brush = +v; render(); }
+/* 편집 화면: 누끼 따기 전 원본(프레임 안 사진)을 줄이지 않고(최대 640px) 그대로 보여 줌 */
 function drawMask(cv, s) {
   const ctx = cv.getContext('2d');
-  ctx.drawImage(s.cropEl, 0, 0, s.MW, s.MH);
-  const id = ctx.getImageData(0, 0, s.MW, s.MH), d = id.data;
-  for (let i = 0; i < s.mask.length; i++) {
-    if (!s.mask[i]) { d[i * 4] *= 0.45; d[i * 4 + 1] *= 0.45; d[i * 4 + 2] *= 0.45; }
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(s.cropEl, 0, 0, cv.width, cv.height);
+  if (!s.showMask) return;
+  /* 처음엔 원본만 보여 주고, 채우기/지우기를 시작하면 누끼(빠지는 영역 어둡게)를 실시간 표시 */
+  const id = ctx.getImageData(0, 0, cv.width, cv.height), d = id.data;
+  const sx = s.MW / cv.width, sy = s.MH / cv.height;
+  for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) {
+    const m = s.mask[Math.floor(y * sy) * s.MW + Math.floor(x * sx)];
+    if (m) continue;
+    const k = (y * cv.width + x) * 4;
+    d[k] *= 0.4; d[k + 1] *= 0.4; d[k + 2] *= 0.4;
   }
   ctx.putImageData(id, 0, 0);
 }
+
 function setupMask() {
   const s = ui.scoop, cv = $('mCanvas');
   if (!cv || !s || !s.cropEl) return;
@@ -1366,29 +1395,39 @@ function setupMask() {
     s.mtool = s.mtool || 'pencil';
     s.brush = s.brush || 14;
   }
-  cv.width = s.MW; cv.height = s.MH;
+  s.VW = Math.min(640, s.cropEl.width);
+  s.VH = Math.max(1, Math.round(s.VW * s.cropEl.height / s.cropEl.width));
+  cv.width = s.VW; cv.height = s.VH;
   drawMask(cv, s);
-  let down = false;
-  const paint = e => {
-    const cur = ui.scoop;
-    const r = cv.getBoundingClientRect();
-    const x = (e.clientX - r.left) * cur.MW / r.width, y = (e.clientY - r.top) * cur.MH / r.height;
-    const rad = cur.brush || 14, v = cur.mtool === 'pencil' ? 1 : 0;
+  let down = false, last = null;
+  const dab = (cur, x, y, rad, v) => {
     for (let j = Math.max(0, Math.floor(y - rad)); j < Math.min(cur.MH, y + rad); j++) {
       for (let i = Math.max(0, Math.floor(x - rad)); i < Math.min(cur.MW, x + rad); i++) {
         if ((i - x) ** 2 + (j - y) ** 2 <= rad * rad) cur.mask[j * cur.MW + i] = v;
       }
     }
+  };
+  const paint = e => {
+    const cur = ui.scoop;
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * cur.MW / r.width, y = (e.clientY - r.top) * cur.MH / r.height;
+    const rad = cur.brush || 14, v = cur.mtool === 'pencil' ? 1 : 0;
+    /* 끊김 없는 선: 이전 점과 현재 점 사이를 붓 반지름의 1/3 간격으로 채움 */
+    const from = last || {x, y};
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / Math.max(1, rad / 3)));
+    for (let t = 1; t <= steps; t++) dab(cur, from.x + (x - from.x) * t / steps, from.y + (y - from.y) * t / steps, rad, v);
+    last = {x, y};
     drawMask(cv, cur);
     liveRecalc();
   };
   cv.addEventListener('pointerdown', e => {
     down = true; cv.setPointerCapture(e.pointerId);
-    const st = ui.scoop; st.hist = st.hist || []; st.hist.push(st.mask.slice()); if (st.hist.length > 60) st.hist.shift(); st.redo = [];
+    const st = ui.scoop; st.showMask = true; st.hist = st.hist || []; st.hist.push(st.mask.slice()); if (st.hist.length > 60) st.hist.shift(); st.redo = [];
+    last = null;
     paint(e);
   });
   cv.addEventListener('pointermove', e => { if (down) paint(e); });
-  const end = () => { down = false; };
+  const end = () => { down = false; last = null; };
   cv.addEventListener('pointerup', end);
   cv.addEventListener('pointercancel', end);
 }

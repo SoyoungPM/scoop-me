@@ -671,7 +671,7 @@ function openPaywall(b) {
 }
 /* 토스 결제 연동 전까지는 결제 완료로 처리하지 않음. 연동 후 승인 결과로만 db.paid를 true로 바꿉니다. */
 /* 토스페이먼츠 결제창. 클라이언트 키는 공개 값(test_ck_...)만 넣고, 시크릿 키는 api/toss/confirm.js(서버)에서만 씁니다. */
-const TOSS_CLIENT_KEY = 'test_ck_REPLACE_WITH_CLIENT_KEY';
+const TOSS_CLIENT_KEY = 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm';
 const PAID_PRICE_KRW = 3900; /* 임시 가격. 출시 전 확정 */
 function startPayment(b) {
   if (!window.TossPayments || TOSS_CLIENT_KEY.startsWith('test_ck_REPLACE')) {

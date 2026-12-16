@@ -12,6 +12,6 @@ module.exports = async (req, res) => {
     body: JSON.stringify({ paymentKey, orderId, amount }),
   });
   const j = await r.json();
-  if (!r.ok) return res.status(r.status).json({ ok: false, message: j.message || 'confirm failed' });
+  if (!r.ok) return res.status(r.status).json({ ok: false, code: j.code || '', message: j.message || 'confirm failed' });
   return res.status(200).json({ ok: true, status: j.status });
 };

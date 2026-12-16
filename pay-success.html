@@ -15,7 +15,7 @@
       body: JSON.stringify({ paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) })
     });
     const j = await r.json();
-    if (!r.ok || !j.ok) throw new Error(j.message || 'confirm failed');
+    if (!r.ok || !j.ok) throw new Error((j.code ? j.code + ': ' : '') + (j.message || 'confirm failed'));
     /* 서버 승인이 끝난 뒤에만 잠금 해제 */
     const db = JSON.parse(localStorage.getItem('scoopme_proto_v3') || '{}');
     db.paid = true;
@@ -23,7 +23,7 @@
     sessionStorage.removeItem('scoopme_order');
     location.replace('/#/collect');
   } catch (e) {
-    msg.textContent = '결제 승인에 실패했어요. 결제는 취소되지 않았을 수 있으니 고객센터로 문의해 주세요.';
+    msg.textContent = '결제 승인에 실패했어요. 결제는 취소되지 않았을 수 있으니 고객센터로 문의해 주세요. (' + e.message + ')';
   }
 })();
 </script></body></html>

@@ -2,6 +2,21 @@
 
 기준 문서: `scoop-me-qa-2026-12-15.md`, 기능정의서(Notion CSV), Figma v.0.0.2
 
+## v2.7 — 토스페이먼츠 결제 연동 (미푸시)
+
+### 추가
+- 잠긴 컬렉션의 "결제하기"에서 토스페이먼츠 결제창 호출 (클라이언트 키 `TOSS_CLIENT_KEY` 설정 필요)
+- `pay-success.html`: 결제 후 서버 승인 성공 시에만 잠금 해제 (`db.paid = true`)
+- `pay-fail.html`: 결제 실패/취소 안내
+- `api/toss/confirm.js`: 서버 함수에서 결제 승인 (시크릿 키는 Vercel 환경변수 `TOSS_SECRET_KEY`)
+
+### 주의
+- 가격 `PAID_PRICE_KRW = 3900`은 임시값입니다. 출시 전 확정 필요
+- 잠금 해제 플래그는 아직 브라우저(localStorage)에만 저장됩니다. 기기 간 동기화와 환불 처리는 다음 단계
+- 클라이언트 키 자리에 placeholder가 있어서 키를 넣기 전까지는 "키가 설정되지 않았어요" 안내가 나옵니다
+
+---
+
 ## v2.6 (2026-12-16) — 유료 컬렉션 잠금
 
 - **잠금 대상**: Purple, Pink, Black, Gray, White, Gold, Silver (Red, Orange, Yellow, Green, SkyBlue, Blue는 무료).

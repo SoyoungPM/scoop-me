@@ -1,0 +1,29 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>결제 확인 중</title></head>
+<body style="font-family:sans-serif;padding:24px">
+<p id="msg">결제를 확인하고 있어요...</p>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const saved = JSON.parse(sessionStorage.getItem('scoopme_order') || 'null');
+  const msg = document.getElementById('msg');
+  if (!saved || saved.orderId !== q.get('orderId') || Number(q.get('amount')) !== saved.amount) {
+    msg.textContent = '결제 정보가 일치하지 않아 처리하지 않았어요.'; return;
+  }
+  try {
+    const r = await fetch('/api/toss/confirm', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentKey: q.get('paymentKey'), orderId: q.get('orderId'), amount: Number(q.get('amount')) })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.message || 'confirm failed');
+    /* 서버 승인이 끝난 뒤에만 잠금 해제 */
+    const db = JSON.parse(localStorage.getItem('scoopme_proto_v3') || '{}');
+    db.paid = true;
+    localStorage.setItem('scoopme_proto_v3', JSON.stringify(db));
+    sessionStorage.removeItem('scoopme_order');
+    location.replace('/#/collect');
+  } catch (e) {
+    msg.textContent = '결제 승인에 실패했어요. 결제는 취소되지 않았을 수 있으니 고객센터로 문의해 주세요.';
+  }
+})();
+</script></body></html>

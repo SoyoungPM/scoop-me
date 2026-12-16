@@ -19,6 +19,8 @@
     /* 서버 승인이 끝난 뒤에만 잠금 해제 */
     const db = JSON.parse(localStorage.getItem('scoopme_proto_v3') || '{}');
     db.paid = true;
+    db.payLog = db.payLog || [];
+    db.payLog.push({type: 'approval', date: new Date().toISOString(), orderId: saved.orderId, amount: saved.amount, bucket: saved.bucket});
     localStorage.setItem('scoopme_proto_v3', JSON.stringify(db));
     sessionStorage.removeItem('scoopme_order');
     location.replace('/#/collect');
